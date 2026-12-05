@@ -5,6 +5,7 @@ on:
     paths:
       - 'ro-survivors-frontend-2026-12-02/**'
       - '.github/workflows/pages.yml'
+      - 'tools/update-shell-cache.py'
   workflow_dispatch:
 
 permissions:
@@ -32,6 +33,29 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/pages"
           rsync -a --exclude='/backup-info/' --exclude='/custom/dev-autoplay.mjs' ro-survivors-frontend-2026-12-02/ "$RUNNER_TEMP/pages/"
+      - name: Configure cloud saves
+        env:
+          SUPABASE_PROJECT_URL: ${{ vars.SUPABASE_PROJECT_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          python3 - "$RUNNER_TEMP/pages" <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import re
+          import sys
+
+          url = os.environ["SUPABASE_PROJECT_URL"].strip()
+          key = os.environ["SUPABASE_PUBLISHABLE_KEY"].strip()
+          if not url and not key:
+              sys.exit(0)
+          if not re.fullmatch(r"https://[a-z0-9]+\.supabase\.co", url) or not re.fullmatch(r"sb_publishable_[A-Za-z0-9_-]+", key):
+              sys.exit("Set a Supabase project URL and publishable key in repository variables.")
+          config = {"supabaseUrl": url, "supabaseAnonKey": key, "table": "player_saves"}
+          path = Path(sys.argv[1]) / "custom/cloud-config.mjs"
+          path.write_text("export const CLOUD_CONFIG = " + json.dumps(config) + ";\n")
+          PY
+          python3 tools/update-shell-cache.py "$RUNNER_TEMP/pages"
       - name: Upload the site
         uses: actions/upload-pages-artifact@v4
         with:

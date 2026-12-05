@@ -4,8 +4,11 @@ import base64
 import hashlib
 import json
 import re
+import sys
 
 root = Path(__file__).resolve().parents[1] / 'ro-survivors-frontend-2026-12-02'
+if len(sys.argv) > 1:
+    root = Path(sys.argv[1])
 worker = root / 'sw.js'
 source = worker.read_text()
 match = re.search(r"JSON.parse\(atob\('([^']+)'\)\)", source)

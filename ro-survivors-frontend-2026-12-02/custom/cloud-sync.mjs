@@ -1,5 +1,5 @@
 // Cloud Account Login, Auto-Sync & Guest Save Import UI (Supabase).
-import { isSaveKey, makeBackup, validateBackup, restoreBackup } from './quality-of-life-core.mjs';
+import { isLocalDeveloper, isSaveKey, makeBackup, validateBackup, restoreBackup } from './quality-of-life-core.mjs';
 import { CLOUD_CONFIG } from './cloud-config.mjs';
 import {
   CLOUD_OVERRIDE_KEY,
@@ -45,8 +45,10 @@ export function initCloudSync(api, modal, notify) {
   let suppressWatch = false;
   const badges = [];
 
+  const allowLocalSetup = isLocalDeveloper(location.hostname);
+
   function getConfig() {
-    return resolveCloudConfig(CLOUD_CONFIG, localStorage);
+    return resolveCloudConfig(CLOUD_CONFIG, allowLocalSetup ? localStorage : null);
   }
 
   function getClient() {
@@ -459,7 +461,11 @@ export function initCloudSync(api, modal, notify) {
 
     function renderAuth(container) {
       const cfg = getConfig();
-      if (!cfg.configured || mode === 'setup') {
+      if (!allowLocalSetup && !cfg.configured) {
+        container.append(el('p', '雲端帳號目前無法使用。', 'ted-muted'));
+        return;
+      }
+      if (allowLocalSetup && (!cfg.configured || mode === 'setup')) {
         renderConfigForm(container);
         if (cfg.configured) {
           container.append(btn('返回登入／註冊', () => { mode = 'login'; render(); }));
@@ -571,8 +577,10 @@ export function initCloudSync(api, modal, notify) {
         '提示：支援直接輸入英文帳號或 Email；同一個帳號在手機、平板或電腦瀏覽器登入即可共用存檔並自動同步。',
         'ted-muted'
       );
-      const cfgLink = btn('變更 Supabase 連線設定', () => { mode = 'setup'; render(); });
-      container.append(tabs, form, note, cfgLink);
+      container.append(tabs, form, note);
+      if (allowLocalSetup) {
+        container.append(btn('變更 Supabase 連線設定', () => { mode = 'setup'; render(); }));
+      }
     }
 
     function render() {
