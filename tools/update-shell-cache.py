@@ -1,0 +1,39 @@
+"""Refresh shell cache version and file sizes after editing the exported frontend."""
+from pathlib import Path
+import base64
+import hashlib
+import json
+import re
+
+root = Path(__file__).resolve().parents[1] / 'ro-survivors-frontend-2026-12-02'
+worker = root / 'sw.js'
+source = worker.read_text()
+match = re.search(r"JSON.parse\(atob\('([^']+)'\)\)", source)
+entries = json.loads(base64.b64decode(match[1]))
+names = [name for name, _ in entries if name != 'custom/dev-autoplay.mjs']
+for name in [
+    'custom/quality-of-life-core.mjs',
+    'custom/quality-of-life.mjs',
+    'custom/quality-of-life.css',
+    'custom/progression-core.mjs',
+    'custom/progression.mjs',
+    'custom/progression.css',
+    'custom/sets-ng-core.mjs',
+    'custom/sets-ng.mjs',
+    'custom/stats-balance-core.mjs',
+    'custom/stats-balance.mjs',
+    'custom/cloud-config.mjs',
+    'custom/cloud-sync-core.mjs',
+    'custom/cloud-sync.mjs',
+]:
+    if name not in names:
+        names.append(name)
+entries = [[name, (root / name).stat().st_size] for name in names]
+encoded = base64.b64encode(json.dumps(entries, separators=(',', ':')).encode()).decode()
+source = source[:match.start(1)] + encoded + source[match.end(1):]
+digest = hashlib.sha256()
+for name in names:
+    digest.update((root / name).read_bytes())
+source = re.sub(r"const SHELL = '[^']+';", f"const SHELL = 'ro-shell-{digest.hexdigest()[:12]}';", source)
+worker.write_text(source)
+print(f'Updated shell cache: {digest.hexdigest()[:12]} ({len(names)} files; developer autoplay excluded)')

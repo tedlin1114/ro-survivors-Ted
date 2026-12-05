@@ -6,6 +6,7 @@ from functools import partial
 from hashlib import sha256
 from http.client import HTTPConnection, HTTPException
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import ipaddress
 from pathlib import Path
 import socket
 import sys
@@ -20,7 +21,7 @@ HEALTH_PATH = "/__offline__/health"
 SERVER_ID = ("ro-survivors-offline-v1:" + sha256(str(GAME_ROOT).encode("utf-8")).hexdigest()).encode("ascii")
 CSP = (
     "default-src 'self'; "
-    "connect-src 'self'; "
+    "connect-src 'self' https://*.supabase.co https://*.supabase.in; "
     "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; "
     "style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data: blob:; "
@@ -42,6 +43,37 @@ class OfflineServer(ThreadingHTTPServer):
             super().handle_error(request, client_address)
 
 
+def _is_allowed_host(host_header, bind_host, port):
+    if not host_header:
+        return False
+    host = host_header.strip()
+    if host.startswith("["):
+        end = host.find("]")
+        if end == -1:
+            return False
+        hostname = host[1:end]
+        rest = host[end + 1 :]
+        if rest and rest != f":{port}":
+            return False
+    else:
+        if ":" in host:
+            hostname, _, req_port = host.rpartition(":")
+            if req_port != str(port):
+                return False
+        else:
+            hostname = host
+    if hostname in ("127.0.0.1", "localhost", "::1", bind_host):
+        return True
+    if bind_host in ("0.0.0.0", "::"):
+        try:
+            addr = ipaddress.ip_address(hostname)
+            cgnat = ipaddress.ip_network("100.64.0.0/10")
+            return addr.is_loopback or addr.is_private or addr.is_link_local or (addr.version == 4 and addr in cgnat)
+        except ValueError:
+            return False
+    return False
+
+
 class OfflineHandler(SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -52,7 +84,8 @@ class OfflineHandler(SimpleHTTPRequestHandler):
     def parse_request(self):
         if not super().parse_request():
             return False
-        if self.headers.get("Host") != f"{HOST}:{self.server.server_port}":
+        bind_host = getattr(self.server, "bind_host", HOST)
+        if not _is_allowed_host(self.headers.get("Host"), bind_host, self.server.server_port):
             self.send_error(403)
             return False
         return True
@@ -92,9 +125,12 @@ def is_running_here(port):
 
 def main():
     parser = argparse.ArgumentParser(description="啟動 RO Survivors 本機單機版")
+    parser.add_argument("--host", default=HOST, help="監聽位址，預設 127.0.0.1；使用 0.0.0.0 或 --lan 可供同網段手機／裝置連線")
+    parser.add_argument("--lan", action="store_true", help="監聽 0.0.0.0，允許同網段或 Tailscale 裝置連線")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="本機連接埠，預設為 8765")
     parser.add_argument("--no-browser", action="store_true", help="只啟動伺服器")
     args = parser.parse_args()
+    bind_host = "0.0.0.0" if args.lan else args.host
     if not 0 <= args.port <= 65535:
         parser.error("連接埠必須介於 0 和 65535 之間")
     required = ("index.html", "assets/manifest.json", "status.json")
@@ -103,7 +139,8 @@ def main():
 
     handler = partial(OfflineHandler, directory=str(GAME_ROOT))
     try:
-        server = OfflineServer((HOST, args.port), handler)
+        server = OfflineServer((bind_host, args.port), handler)
+        server.bind_host = bind_host
     except OSError as error:
         url = f"http://{HOST}:{args.port}/"
         if error.errno == errno.EADDRINUSE and is_running_here(args.port):
@@ -117,7 +154,7 @@ def main():
 
     with server:
         url = f"http://{HOST}:{server.server_port}/"
-        print(f"單機版已啟動 {url}", flush=True)
+        print(f"單機版已啟動 {url}（監聽 {bind_host}:{server.server_port}）", flush=True)
         print("按 Ctrl+C 停止伺服器。", flush=True)
         if not args.no_browser:
             Thread(target=webbrowser.open, args=(url,), daemon=True).start()

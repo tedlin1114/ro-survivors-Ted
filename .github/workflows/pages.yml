@@ -31,7 +31,7 @@ jobs:
       - name: Stage the game
         run: |
           mkdir -p "$RUNNER_TEMP/pages"
-          rsync -a --exclude='/backup-info/' ro-survivors-frontend-2026-12-02/ "$RUNNER_TEMP/pages/"
+          rsync -a --exclude='/backup-info/' --exclude='/custom/dev-autoplay.mjs' ro-survivors-frontend-2026-12-02/ "$RUNNER_TEMP/pages/"
       - name: Upload the site
         uses: actions/upload-pages-artifact@v4
         with:
