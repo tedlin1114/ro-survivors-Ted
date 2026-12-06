@@ -90,6 +90,11 @@ export function initCloudSync(api, modal, notify) {
 
   async function pushNow({ force = false, silent = false } = {}) {
     if (!session || syncing) return false;
+    const account = JSON.parse(localStorage.getItem('ro-survivors.account.v1') ?? '{}');
+    if (account?.localGm) {
+      notify('此存檔內有 GM 測試獎勵，無法上傳雲端。請使用測試前的備份。', true);
+      return false;
+    }
     const cfg = getConfig();
     if (!cfg.configured) return false;
     if (!hasLocalCharacters(localStorage) && !force) return false;

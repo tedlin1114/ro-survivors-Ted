@@ -3,6 +3,7 @@ import { openCardWorkshop, openStarUpgrade, openAffixReroll } from './progressio
 import { mountSetSummary, mountNgSelector, syncNgHudBadge, handleNgRunEnd } from './sets-ng.mjs';
 import { mountStatAllocator } from './stats-balance.mjs';
 import { initCloudSync } from './cloud-sync.mjs';
+import { mountFloatingChat } from './floating-chat.mjs';
 
 let api, developer = null;
 const prefsKey = 'ro-survivors-ted.qol.v1';
@@ -138,6 +139,7 @@ function backups() {
 }
 export const TedQol = {
   init(adapter) {
+    mountFloatingChat($('chat-toggle'));
     api=adapter;
     const feed=el('div'); feed.id='ted-loot-feed'; feed.setAttribute('aria-live','polite'); feed.setAttribute('aria-label','取得物品'); document.body.append(feed);
     mountButton($('sp-top'),'ted-backup-home','存檔備份',backups);

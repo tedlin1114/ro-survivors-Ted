@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RO Survivors 本機 GM</title>
+<style>
+body{background:#e8edf9;color:#213352;margin:2rem auto;padding:0 1rem;max-width:44rem;font:16px/1.5 system-ui}
+form{background:white;border:1px solid #a7b9db;border-radius:12px;padding:1rem;margin:1rem 0}
+label:not(.toggle){display:block;margin-top:.6rem;font-weight:600}
+input:not([type=checkbox]),select{font:inherit;padding:.35rem .5rem;width:100%;box-sizing:border-box;border:1px solid #b5c6e5;border-radius:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.6rem .9rem}
+.hint{color:#4d6285;font-size:.92rem;margin:.3rem 0 .8rem}
+button{font:inherit;margin-top:1rem;padding:.45rem .9rem;border-radius:8px;border:1px solid #4f73b5;background:#eef4ff;color:#1b3158;font-weight:600;cursor:pointer}
+button:hover{background:#dce8ff}
+h2{margin-top:0}#status{font-weight:600;color:#1c4b8f}output{overflow-wrap:anywhere}
+#history li{margin:.35rem 0}
+@media(pointer:coarse){button,select,input:not([type=checkbox]){min-height:44px}}
+</style>
+<h1>RO Survivors 本機 GM</h1>
+<p class="hint">發放的獎勵會送達遊戲廣場的「郵差信箱」區領取；選擇「全服發放」時，玩家進入遊戲廣場會顯示跑馬燈提醒領取與獎勵內容。領取到的節慶扭蛋可直接在「燈籠節」打開。</p>
+<form id="activity" aria-labelledby="activity-title">
+<h2 id="activity-title">特殊活動</h2>
+<input id="gacha" name="gacha" type="checkbox"><label class="toggle" for="gacha">標記燈籠節活動開放</label><br>
+<input id="preview" name="preview" type="checkbox"><label class="toggle" for="preview">開放直接試玩 3B／3C 全部關卡</label><br>
+<button type="submit">儲存活動設定</button>
+</form>
+<form id="award" aria-labelledby="award-title">
+<h2 id="award-title">發放獎勵（送至郵差信箱）</h2>
+<label for="audience">發放範圍</label>
+<select id="audience" name="audience"><option value="all">全服發放（廣場跑馬燈＋郵差信箱）</option><option value="here">目前這個瀏覽器（郵差信箱）</option></select>
+<label for="title">獎勵名稱</label><input id="title" name="title" value="燈籠節獎勵補給" maxlength="60" required>
+<div class="grid">
+  <div><label for="festival_ball">節慶扭蛋</label><input id="festival_ball" name="festival_ball" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="0" required></div>
+  <div><label for="white_lady_ball">白素貞扭蛋</label><input id="white_lady_ball" name="white_lady_ball" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="0" required></div>
+  <div><label for="snake_lord_ball">蛇王扭蛋</label><input id="snake_lord_ball" name="snake_lord_ball" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="0" required></div>
+  <div><label for="kafra">卡普拉點數</label><input id="kafra" name="kafra" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="0" required></div>
+  <div><label for="dust">卡塵</label><input id="dust" name="dust" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="0" required></div>
+</div>
+<button type="submit">發放獎勵</button>
+</form>
+<p id="status" role="status"></p>
+<h2>已發放紀錄</h2><ul id="history"></ul>
+<p><a href="/">返回遊戲</a></p>
+<script type="module">
+const endpoint = '/__offline__/gm';
+const activity = document.querySelector('#activity');
+const award = document.querySelector('#award');
+const status = document.querySelector('#status');
+const history = document.querySelector('#history');
+
+function summarize(reward) {
+  const parts = [];
+  const fBall = reward.festivalBall ?? reward.gacha ?? 0;
+  const wBall = reward.whiteLadyBall ?? 0;
+  const sBall = reward.snakeLordBall ?? 0;
+  if (fBall > 0) parts.push(`節慶扭蛋 ×${fBall}`);
+  if (wBall > 0) parts.push(`白素貞扭蛋 ×${wBall}`);
+  if (sBall > 0) parts.push(`蛇王扭蛋 ×${sBall}`);
+  if ((reward.kafra ?? 0) > 0) parts.push(`卡普拉點數 ×${reward.kafra}`);
+  if ((reward.dust ?? 0) > 0) parts.push(`卡塵 ×${reward.dust}`);
+  return parts.join('、') || '無獎勵內容';
+}
+
+function render(data) {
+  for (const key of ['gacha', 'preview']) activity.elements[key].checked = data.events[key];
+  history.replaceChildren(...data.rewards.slice().reverse().map(reward => {
+    const row = document.createElement('li');
+    row.textContent = `${reward.title} · ${reward.audience === 'all' ? '全服發放' : '指定瀏覽器'} · ${summarize(reward)}`;
+    return row;
+  }));
+}
+
+function browserId() {
+  const key = 'ro-survivors-ted.local-test-id';
+  let id = localStorage.getItem(key);
+  if (!id) {
+    id = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem(key, id);
+  }
+  return id;
+}
+
+async function request(payload) {
+  const options = payload ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) } : {};
+  const response = await fetch(endpoint, { ...options, cache: 'no-store' });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error);
+  render(data);
+}
+
+function bind(form, payload, message) {
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = form.querySelector('button');
+    button.disabled = true;
+    try { await request(payload()); status.textContent = message; }
+    catch (error) { status.textContent = error.message; }
+    finally { button.disabled = false; }
+  });
+}
+
+bind(activity, () => ({ op: 'events', gacha: activity.elements.gacha.checked, preview: activity.elements.preview.checked }), '活動設定已儲存。');
+bind(award, () => ({
+  op: 'award',
+  audience: award.elements.audience.value === 'all' ? 'all' : browserId(),
+  title: award.elements.title.value,
+  festivalBall: Number(award.elements.festival_ball.value),
+  whiteLadyBall: Number(award.elements.white_lady_ball.value),
+  snakeLordBall: Number(award.elements.snake_lord_ball.value),
+  kafra: Number(award.elements.kafra.value),
+  dust: Number(award.elements.dust.value),
+}), '已發放至郵差信箱！全服獎勵會在進入遊戲廣場時顯示跑馬燈。');
+request().catch(error => { status.textContent = error.message; });
+</script>

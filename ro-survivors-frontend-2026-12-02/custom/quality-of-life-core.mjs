@@ -1,3 +1,5 @@
+import { validateTrialProgress } from './trial-tower.mjs';
+import { validateFestivalState, validateLocalGmState } from './festival-mail-core.mjs';
 // Pure rules shared by the game UI and regression tests.
 export const QUALITIES = ['普通', '優良', '稀有', '史詩', '傳說'];
 export const SAVE_KEYS = ['characters.v1', 'account.v1', 'achievements.v1', 'pets.v1', 'cosmetics.v1', 'profile.v1', 'difficulty.v1'].map(k => 'ro-survivors.' + k);
@@ -72,12 +74,23 @@ export function validateBackup(text) {
   const account = JSON.parse(data.entries[SAVE_KEYS[1]] ?? 'null');
   if (!Array.isArray(chars) || !account || !Array.isArray(account.inventory) ||
       !account.cards || !account.materials || !Array.isArray(account.unlocks) ||
-      !Number.isFinite(account.kafra) || account.kafra < 0 ||
+      !Number.isFinite(account.kafra) || account.kafra < 0 || !validateTrialProgress(account.trialTower) ||
       (account.cardDust !== undefined && (!Number.isFinite(account.cardDust) || account.cardDust < 0)) ||
       (account.cardSynthPity !== undefined && (!Number.isInteger(account.cardSynthPity) || account.cardSynthPity < 0)) ||
       (account.ngCycle !== undefined && (!Number.isInteger(account.ngCycle) || account.ngCycle < 1 || account.ngCycle > 5)) ||
       (account.ngUnlocked !== undefined && (!Number.isInteger(account.ngUnlocked) || account.ngUnlocked < 1 || account.ngUnlocked > 5)) ||
       (account.ngWins !== undefined && (!account.ngWins || typeof account.ngWins !== 'object' || Array.isArray(account.ngWins)))) throw new Error('角色或帳戶資料不完整。');
+  const advanced = account.advancedTrials;
+  if (advanced !== undefined && (!advanced || typeof advanced !== 'object' || Array.isArray(advanced) ||
+      Object.entries(advanced).some(([id, won]) => !/^(sweep|hold|(outpost|deck|signal):[1-5])$/.test(id) || won !== true))) {
+    throw new Error('特殊試煉或章節進度無效。');
+  }
+  if (!validateLocalGmState(account.localGm)) {
+    throw new Error('GM 測試獎勵資料無效。');
+  }
+  if (!validateFestivalState(account.festival)) {
+    throw new Error('燈籠節扭蛋資料無效。');
+  }
   const ids = new Set(), uids = new Set();
   for (const item of account.inventory) {
     if (!item || typeof item.uid !== 'string' || uids.has(item.uid) || !Number.isInteger(item.itemId) || !Array.isArray(item.cards) ||

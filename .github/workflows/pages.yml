@@ -32,7 +32,7 @@ jobs:
       - name: Stage the game
         run: |
           mkdir -p "$RUNNER_TEMP/pages"
-          rsync -a --exclude='/backup-info/' --exclude='/custom/dev-autoplay.mjs' ro-survivors-frontend-2026-12-02/ "$RUNNER_TEMP/pages/"
+          rsync -a --exclude='/backup-info/' --exclude='/custom/dev-autoplay.mjs' --exclude='/custom/local-test-events.mjs' ro-survivors-frontend-2026-12-02/ "$RUNNER_TEMP/pages/"
       - name: Configure cloud saves
         env:
           SUPABASE_PROJECT_URL: ${{ vars.SUPABASE_PROJECT_URL }}

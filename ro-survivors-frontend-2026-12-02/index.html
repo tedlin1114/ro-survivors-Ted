@@ -41,6 +41,30 @@
     <link rel="stylesheet" crossorigin href="./build/main-hOcO6pzu.css">
     <link rel="stylesheet" href="./custom/quality-of-life.css">
     <link rel="stylesheet" href="./custom/progression.css">
+      <style>
+      #local-test-tools {
+        position: fixed; left: auto; right: 12px; top: 12px;
+        right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top));
+        display: flex; justify-content: flex-end; gap: 6px;
+        pointer-events: auto; z-index: 2;
+      }
+      #local-test-tools a { text-decoration: none; display: inline-flex; align-items: center; }
+      #local-test-tools + #lobby-actions { top: 64px; }
+      @media (max-width: 760px), (pointer: coarse) {
+        #local-test-tools {
+          flex-direction: column; align-items: stretch;
+        }
+        #local-test-tools .ro-btn {
+          min-height: 44px; padding: 4px 9px; box-sizing: border-box; justify-content: center;
+        }
+        #local-test-tools + #lobby-actions { top: auto; }
+      }
+      #chat-toggle {
+        position: fixed; z-index: 3; width: 44px; height: 44px;
+        touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
+      }
+      #chat-toggle.chat-dragging { cursor: grabbing; }
+    </style>
   </head>
   <body>
     <!-- Cloudflare no cifra los correos de la página (su script no corre en la ventana del aviso legal del juego) -->
@@ -68,6 +92,7 @@
           <button class="chip hidden" id="speed-btn" type="button" aria-label="遊戲速度：x1"><span id="speed-label">x1</span></button>
         </div>
         <div id="weather"></div>
+        <div id="trial-floor-status" class="chip" hidden></div>
         <button class="ro-btn small hidden" id="finish-btn" type="button">Acabar partida</button>
         <button class="ro-btn small hidden" id="bank-btn" type="button"><span id="bank-label">Subidas</span> <b id="bank-n">0</b><kbd class="desktop-only">B</kbd><kbd class="pad-key">Y</kbd></button>
       </div>
@@ -99,6 +124,7 @@
       <div id="lobby-place"><b>Prontera</b><small>Plaza de la fuente</small><small id="lobby-online"></small></div>
       <div id="lobby-actions">
         <button class="ro-btn" id="lobby-friends">Amigos <span id="lobby-friends-on" class="fr-badge on hidden"></span><span id="lobby-friends-n" class="fr-badge hidden"></span></button>
+        <button class="ro-btn" id="lobby-trial" type="button">單人試煉塔</button>
         <button class="ro-btn" id="lobby-char">Personaje <kbd class="desktop-only">C</kbd></button>
         <button class="ro-btn" id="lobby-switch">Cambiar personaje <kbd class="desktop-only">X</kbd></button>
         <button class="ro-btn" id="lobby-options" aria-label="Opciones">⚙ <kbd class="desktop-only">Esc</kbd></button>
@@ -410,7 +436,7 @@
           <div id="cp-tab-cos" class="tab hidden">
             <div class="browse-layout">
               <div class="inv-box"><div class="box-title">Cosméticos <small id="cp-cos-count"></small></div><div id="cp-cos-filters" class="inv-filters"></div><div id="cp-cos" class="item-grid"></div></div>
-              <div class="inv-box browse-detail cos-detail"><div class="box-title">Aspecto</div><canvas id="cp-cos-avatar" width="176" height="220"></canvas><div id="cp-cos-detail"></div></div>
+              <div class="inv-box browse-detail cos-detail"><div class="box-title">Aspecto</div><div id="cp-wardrobe" hidden></div><canvas id="cp-cos-avatar" width="176" height="220"></canvas><div id="cp-cos-detail"></div></div>
             </div>
           </div>
           <div id="cp-tab-stats" class="tab hidden">

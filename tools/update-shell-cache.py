@@ -13,11 +13,12 @@ worker = root / 'sw.js'
 source = worker.read_text()
 match = re.search(r"JSON.parse\(atob\('([^']+)'\)\)", source)
 entries = json.loads(base64.b64decode(match[1]))
-names = [name for name, _ in entries if name != 'custom/dev-autoplay.mjs']
+names = [name for name, _ in entries if name not in {'custom/dev-autoplay.mjs', 'custom/mage-wardrobe.mjs', 'custom/local-test-events.mjs'}]
 for name in [
     'custom/quality-of-life-core.mjs',
     'custom/quality-of-life.mjs',
     'custom/quality-of-life.css',
+    'custom/floating-chat.mjs',
     'custom/progression-core.mjs',
     'custom/progression.mjs',
     'custom/progression.css',
@@ -28,6 +29,11 @@ for name in [
     'custom/cloud-config.mjs',
     'custom/cloud-sync-core.mjs',
     'custom/cloud-sync.mjs',
+    'custom/wardrobe.mjs',
+    'custom/trial-tower.mjs',
+    'custom/advanced-trials.mjs',
+    'custom/festival-mail-core.mjs',
+    'custom/festival-mail.mjs',
 ]:
     if name not in names:
         names.append(name)
