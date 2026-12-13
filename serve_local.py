@@ -30,7 +30,7 @@ HEALTH_PATH = "/__offline__/health"
 SERVER_ID = ("ro-survivors-offline-v1:" + sha256(str(GAME_ROOT).encode("utf-8")).hexdigest()).encode("ascii")
 CSP = (
     "default-src 'self'; "
-    "connect-src 'self' https://*.supabase.co https://*.supabase.in; "
+    "connect-src 'self' https://*.supabase.co https://*.supabase.in wss://*.supabase.co wss://*.supabase.in; "
     "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; "
     "style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data: blob:; "
@@ -161,6 +161,13 @@ class OfflineHandler(SimpleHTTPRequestHandler):
             buttons = '<button id="local-test-events" type="button" class="ro-btn">測試活動</button>'
             if self.gm_admin() or self.gm_tailnet():
                 buttons += '<a class="ro-btn" href="/__offline__/gm/" target="_blank" rel="noopener">GM 後台</a>'
+            preview_port = getattr(self.server, "glast_preview_port", None)
+            if preview_port and self.gm_tailnet():
+                host = str(ipaddress.ip_address(self.headers["Host"].rpartition(":")[0]))
+                buttons += (
+                    f'<a class="ro-btn" href="http://{host}:{preview_port}/" '
+                    'target="_blank" rel="noopener">古城／進階二轉試玩</a>'
+                )
             tools = '<div id="local-test-tools">' + buttons + '</div>'
             html = html.replace('<div id="lobby-actions">', tools + '<div id="lobby-actions">', 1)
             self.write_response(200, html.encode("utf-8"), "text/html; charset=utf-8")
@@ -274,6 +281,8 @@ def main():
     parser.add_argument("--lan", action="store_true", help="監聽 0.0.0.0，允許同網段或 Tailscale 裝置連線")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="本機連接埠，預設為 8765")
     parser.add_argument("--no-browser", action="store_true", help="只啟動伺服器")
+    parser.add_argument("--glast-preview-port", type=int, choices=range(1, 65536), metavar="PORT",
+                        help="Tailscale 內測廣場的古城試玩服務連接埠")
     args = parser.parse_args()
     bind_host = "0.0.0.0" if args.lan else args.host
     if not 0 <= args.port <= 65535:
@@ -286,6 +295,7 @@ def main():
     try:
         server = OfflineServer((bind_host, args.port), handler)
         server.bind_host = bind_host
+        server.glast_preview_port = args.glast_preview_port
     except OSError as error:
         url = f"http://{HOST}:{args.port}/"
         if error.errno == errno.EADDRINUSE and is_running_here(args.port):

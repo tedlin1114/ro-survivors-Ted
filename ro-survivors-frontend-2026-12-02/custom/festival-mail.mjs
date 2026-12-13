@@ -1,4 +1,8 @@
-// Browser runtime bridge for standalone Lantern Festival gacha, GM mailbox, and plaza marquee.
+import { runCloudAccountMutation } from './cloud-sync.mjs';
+// Browser runtime bridge for standalone Lantern Festival gacha, unified (Online + Local GM) mailbox, and plaza marquee.
+import { CLOUD_CONFIG } from './cloud-config.mjs';
+import { loadCloudSession, resolveCloudConfig, saveCloudSession } from './cloud-sync-core.mjs';
+import { isLocalDeveloper } from './quality-of-life-core.mjs';
 import {
   LOCAL_BROWSER_ID_KEY,
   buildBroadcastMarquee,
@@ -10,8 +14,15 @@ import {
   markLocalMailRead,
   rollFestivalOrbs,
 } from './festival-mail-core.mjs';
+import {
+  buildOnlineMailItems,
+  buildOnlineMarquee,
+  createOnlineClient,
+  mergeMailboxes,
+} from './online-core.mjs';
 
 const EMPTY_GM = Object.freeze({ events: { gacha: false, preview: false }, rewards: [] });
+const EMPTY_ONLINE_MAIL = Object.freeze({ gmRewards: [], gifts: [], bossRewards: [] });
 
 export function hasLocalGmServer() {
   return typeof document !== 'undefined' && !!document.getElementById('local-test-tools');
@@ -32,6 +43,22 @@ export function getLocalBrowserId() {
   }
 }
 
+function getOnlineClientIfSignedIn() {
+  try {
+    const session = loadCloudSession(localStorage);
+    if (!session) return null;
+    const allowOverride = typeof location !== 'undefined' && isLocalDeveloper(location.hostname);
+    const cfg = resolveCloudConfig(CLOUD_CONFIG, allowOverride ? localStorage : null);
+    if (!cfg.configured) return null;
+    return createOnlineClient(cfg, {
+      getSession: () => loadCloudSession(localStorage),
+      setSession: next => saveCloudSession(localStorage, next),
+    });
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchLocalGmState() {
   if (!hasLocalGmServer()) return EMPTY_GM;
   try {
@@ -44,6 +71,21 @@ export async function fetchLocalGmState() {
     };
   } catch {
     return EMPTY_GM;
+  }
+}
+
+export async function fetchOnlineMailboxState() {
+  const client = getOnlineClientIfSignedIn();
+  if (!client) return EMPTY_ONLINE_MAIL;
+  try {
+    const res = await client.fetchMailbox();
+    return {
+      gmRewards: Array.isArray(res?.gmRewards) ? res.gmRewards : [],
+      gifts: Array.isArray(res?.gifts) ? res.gifts : [],
+      bossRewards: Array.isArray(res?.bossRewards) ? res.bossRewards : [],
+    };
+  } catch {
+    return EMPTY_ONLINE_MAIL;
   }
 }
 
@@ -74,41 +116,82 @@ export function standaloneFestivalCraft({ readAccount, saveAccount, ballIndex, c
   return res;
 }
 
-export async function standaloneFetchMailbox(readAccount) {
-  const gm = await fetchLocalGmState();
-  return buildLocalMailbox({
+export async function standaloneFetchMailbox(readAccount, itemName = null) {
+  const [gm, online] = await Promise.all([fetchLocalGmState(), fetchOnlineMailboxState()]);
+  const localBox = buildLocalMailbox({
     account: readAccount(),
     rewards: gm.rewards,
     browserId: getLocalBrowserId(),
   });
+  const onlineBox = buildOnlineMailItems({ ...online, itemName });
+  return mergeMailboxes(onlineBox, localBox);
 }
 
 export async function standaloneMarkMailRead(readAccount, saveAccount) {
-  const gm = await fetchLocalGmState();
+  const [gm, online] = await Promise.all([fetchLocalGmState(), fetchOnlineMailboxState()]);
   const account = readAccount();
   if (markLocalMailRead({ account, rewards: gm.rewards, browserId: getLocalBrowserId() })) {
     saveAccount(account);
   }
+  const unreadOnlineIds = (online.gmRewards ?? []).filter(r => r && !r.read && !r.claimed).map(r => r.id);
+  if (unreadOnlineIds.length) {
+    const client = getOnlineClientIfSignedIn();
+    if (client) {
+      await client.markGmRewardsRead(unreadOnlineIds).catch(() => {});
+    }
+  }
 }
 
 export async function standaloneClaimMail(readAccount, saveAccount, mailId) {
+  const id = String(mailId ?? '');
+  if (id.startsWith('ogm:')) {
+    const client = getOnlineClientIfSignedIn();
+    if (!client) throw new Error('請先登入雲端帳號再領取線上獎勵。');
+    return runCloudAccountMutation(() => client.claimGmReward(id.slice(4)));
+  }
+  if (id.startsWith('gift:')) {
+    const client = getOnlineClientIfSignedIn();
+    if (!client) throw new Error('請先登入雲端帳號再領取好友贈禮。');
+    return runCloudAccountMutation(() => client.claimPlayerGift(id.slice(5)));
+  }
+  if (id.startsWith('wb:')) {
+    const client = getOnlineClientIfSignedIn();
+    if (!client) throw new Error('請先登入雲端帳號再領取世界王獎勵。');
+    return runCloudAccountMutation(() => client.claimWorldBossReward(id.slice(3)));
+  }
   const gm = await fetchLocalGmState();
   const account = readAccount();
   const reward = claimLocalMail({
     account,
     rewards: gm.rewards,
     browserId: getLocalBrowserId(),
-    mailId,
+    mailId: id,
   });
   saveAccount(account);
   return reward;
 }
 
-export async function standaloneDeleteMail(readAccount, saveAccount, mailId) {
+export async function standaloneDeleteMail(readAccount, saveAccount, mailId, itemName = null) {
+  const id = String(mailId ?? '');
+  if (id.startsWith('ogm:')) {
+    const client = getOnlineClientIfSignedIn();
+    if (client) await client.deleteGmClaim(id.slice(4));
+    return standaloneFetchMailbox(readAccount, itemName);
+  }
+  if (id.startsWith('gift:')) {
+    const client = getOnlineClientIfSignedIn();
+    if (client) await client.deletePlayerGift(id.slice(5));
+    return standaloneFetchMailbox(readAccount, itemName);
+  }
+  if (id.startsWith('wb:')) {
+    const client = getOnlineClientIfSignedIn();
+    if (client) await client.deleteWorldBossClaim(id.slice(3));
+    return standaloneFetchMailbox(readAccount, itemName);
+  }
   const account = readAccount();
-  deleteLocalMail({ account, mailId });
+  deleteLocalMail({ account, mailId: id });
   saveAccount(account);
-  return standaloneFetchMailbox(readAccount);
+  return standaloneFetchMailbox(readAccount, itemName);
 }
 
 let activeMarqueeRefresh = null;
@@ -120,7 +203,7 @@ export function notifyPlazaRewardChange() {
   }
 }
 
-export function mountPlazaMarquee({ readAccount, isInLobby, onOpenMailbox, onPostmanAlert }) {
+export function mountPlazaMarquee({ readAccount, isInLobby, onOpenMailbox, onPostmanAlert, itemName = null }) {
   const host = document.getElementById('lobby-ui');
   if (!host) return () => {};
 
@@ -154,26 +237,35 @@ export function mountPlazaMarquee({ readAccount, isInLobby, onOpenMailbox, onPos
       bar.classList.add('hidden');
       return;
     }
-    const gm = await fetchLocalGmState();
+    const [gm, online] = await Promise.all([fetchLocalGmState(), fetchOnlineMailboxState()]);
     if (disposed || !isInLobby()) {
       bar.classList.add('hidden');
       return;
     }
     const account = readAccount();
     const browserId = getLocalBrowserId();
-    const box = buildLocalMailbox({ account, rewards: gm.rewards, browserId });
-    onPostmanAlert?.(box.pending > 0);
+    const localBox = buildLocalMailbox({ account, rewards: gm.rewards, browserId });
+    const onlineBox = buildOnlineMailItems({ ...online, itemName });
+    const merged = mergeMailboxes(onlineBox, localBox);
+    onPostmanAlert?.(merged.pending > 0);
 
-    const marquee = buildBroadcastMarquee({ account, rewards: gm.rewards });
-    if (!marquee) {
+    const localMarquee = buildBroadcastMarquee({ account, rewards: gm.rewards });
+    const onlineMarquee = buildOnlineMarquee({ ...online, itemName });
+    const combinedItems = [
+      ...(onlineMarquee?.items ?? []),
+      ...(localMarquee?.items ?? []),
+    ];
+
+    if (!combinedItems.length) {
       lastText = '';
       bar.classList.add('hidden');
       return;
     }
-    if (marquee.text !== lastText) {
-      lastText = marquee.text;
-      textEl.textContent = marquee.text;
-      const durationSec = Math.max(14, Math.min(40, Math.round(marquee.text.length * 0.32)));
+    const text = `📢 全服獎勵發放：${combinedItems.join('　｜　')} — 請至廣場「郵差」信箱區領取！`;
+    if (text !== lastText) {
+      lastText = text;
+      textEl.textContent = text;
+      const durationSec = Math.max(14, Math.min(44, Math.round(text.length * 0.32)));
       textEl.style.setProperty('--marquee-duration', `${durationSec}s`);
     }
     bar.classList.remove('hidden');
@@ -182,12 +274,10 @@ export function mountPlazaMarquee({ readAccount, isInLobby, onOpenMailbox, onPos
   activeMarqueeRefresh = refresh;
   void refresh();
 
-  const onFocus = () => {
-    if (!disposed && !document.hidden && isInLobby()) void refresh();
-  };
   if (!visibilityBound) {
     visibilityBound = true;
     window.addEventListener('focus', () => notifyPlazaRewardChange());
+    window.addEventListener('ro-cloud-auth-changed', () => notifyPlazaRewardChange());
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) notifyPlazaRewardChange();
     });
@@ -197,6 +287,5 @@ export function mountPlazaMarquee({ readAccount, isInLobby, onOpenMailbox, onPos
     disposed = true;
     if (activeMarqueeRefresh === refresh) activeMarqueeRefresh = null;
     bar.classList.add('hidden');
-    void onFocus;
   };
 }

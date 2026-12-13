@@ -3,9 +3,10 @@ import { openCardWorkshop, openStarUpgrade, openAffixReroll } from './progressio
 import { mountSetSummary, mountNgSelector, syncNgHudBadge, handleNgRunEnd } from './sets-ng.mjs';
 import { mountStatAllocator } from './stats-balance.mjs';
 import { initCloudSync } from './cloud-sync.mjs';
+import { initOnlineSocial } from './online-social.mjs';
 import { mountFloatingChat } from './floating-chat.mjs';
 
-let api, developer = null;
+let api, developer = null, onlineSocial = null;
 const prefsKey = 'ro-survivors-ted.qol.v1';
 let prefs = { minimum: 0, compact: true };
 try { const saved = JSON.parse(localStorage.getItem(prefsKey)); if (saved) prefs = { minimum: [0,1,2,3,4].includes(saved.minimum) ? saved.minimum : 0, compact: saved.compact !== false }; } catch {}
@@ -144,7 +145,8 @@ export const TedQol = {
     const feed=el('div'); feed.id='ted-loot-feed'; feed.setAttribute('aria-live','polite'); feed.setAttribute('aria-label','取得物品'); document.body.append(feed);
     mountButton($('sp-top'),'ted-backup-home','存檔備份',backups);
     mountButton($('lobby-actions'),'ted-backup-lobby','存檔備份',backups);
-    initCloudSync(api, modal, message);
+    const cloud = initCloudSync(api, modal, message);
+    onlineSocial = initOnlineSocial(api, modal, message, cloud);
     const controls=el('div',null,'ted-run-controls'); $('timer-box').append(controls);
     const filter=button('',()=>{prefs.minimum=(prefs.minimum+1)%5;persist();render();});
     const compact=button('',()=>{prefs.compact=!prefs.compact;persist();render();});
@@ -162,6 +164,9 @@ export const TedQol = {
   },
   stages(){
     if(api?.offline())mountNgSelector(api,message);
+  },
+  lobby(){
+    onlineSocial?.refresh?.();
   },
   ngHud(game){syncNgHudBadge(game);},
   runEnd(game,win){handleNgRunEnd(api,game,win,message);},

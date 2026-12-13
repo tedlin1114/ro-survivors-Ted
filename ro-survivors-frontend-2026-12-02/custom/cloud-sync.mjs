@@ -13,6 +13,12 @@ import {
   createCloudClient,
 } from './cloud-sync-core.mjs';
 
+let executeAccountMutation;
+export function runCloudAccountMutation(action) {
+  if (!executeAccountMutation) throw new Error('雲端功能尚未就緒。');
+  return executeAccountMutation(action);
+}
+
 function el(tag, text, className) {
   const node = document.createElement(tag);
   if (text != null) node.textContent = text;
@@ -42,6 +48,7 @@ export function initCloudSync(api, modal, notify) {
   let conflictRow = null;
   let dirtyTimer = null;
   let syncing = false;
+  let mutating = false;
   let suppressWatch = false;
   const badges = [];
 
@@ -88,13 +95,8 @@ export function initCloudSync(api, modal, notify) {
     updateBadges();
   }
 
-  async function pushNow({ force = false, silent = false } = {}) {
-    if (!session || syncing) return false;
-    const account = JSON.parse(localStorage.getItem('ro-survivors.account.v1') ?? '{}');
-    if (account?.localGm) {
-      notify('此存檔內有 GM 測試獎勵，無法上傳雲端。請使用測試前的備份。', true);
-      return false;
-    }
+  async function pushNow({ force = false, silent = false, transaction = false } = {}) {
+    if (!session || syncing || (mutating && !transaction)) return false;
     const cfg = getConfig();
     if (!cfg.configured) return false;
     if (!hasLocalCharacters(localStorage) && !force) return false;
@@ -119,6 +121,7 @@ export function initCloudSync(api, modal, notify) {
       conflictRow = null;
       status = 'synced';
       updateBadges();
+      window.dispatchEvent(new Event('ro-cloud-synced'));
       if (!silent) notify('雲端存檔已同步。');
       return true;
     } catch (err) {
@@ -455,6 +458,7 @@ export function initCloudSync(api, modal, notify) {
           status = 'guest';
           saveCloudSession(localStorage, null);
           updateBadges();
+          window.dispatchEvent(new Event('ro-cloud-auth-changed'));
           setMsg('已登出雲端帳號（本機保留目前進度）。');
           render();
         })
@@ -538,6 +542,7 @@ export function initCloudSync(api, modal, notify) {
           saveCloudSession(localStorage, session);
           status = 'synced';
           updateBadges();
+          window.dispatchEvent(new Event('ro-cloud-auth-changed'));
 
           const localPayload = makeBackup(localStorage);
           const localHas = summarizeSavePayload(localPayload).count > 0;
@@ -617,6 +622,38 @@ export function initCloudSync(api, modal, notify) {
     intercept('[data-sp-tab="register"]', 'register');
     intercept('#pb-register', 'register');
   }
+
+  executeAccountMutation = async action => {
+    if (!session || mutating || syncing) throw new Error('雲端存檔正在處理，請稍候再試。');
+    if (api.game?.() && api.game().state !== 'over') throw new Error('請先結束戰鬥。');
+    const user = session.userId;
+    mutating = true;
+    clearTimeout(dirtyTimer);
+    try {
+      if (!await pushNow({ silent: true, transaction: true })) throw new Error('請先同步雲端存檔再操作。');
+      const expected = session.revision + 1;
+      const key = 'ro-survivors.account.v1';
+      const before = localStorage.getItem(key);
+      const result = await action();
+      const { row, session: fresh } = await createCloudClient(getConfig()).fetchSave(
+        loadCloudSession(localStorage) ?? session
+      );
+      if (session?.userId !== user || row?.revision !== expected || localStorage.getItem(key) !== before) {
+        throw new Error('操作已送出，請重新載入雲端存檔確認結果。');
+      }
+      validateBackup(JSON.stringify(row.payload));
+      suppressWatch = true;
+      localStorage.setItem(key, row.payload.entries[key]);
+      session = { ...fresh, revision: row.revision, lastSyncedAt: row.updated_at };
+      saveCloudSession(localStorage, session);
+      updateBadges();
+      window.dispatchEvent(new Event('ro-save-replaced'));
+      return result;
+    } finally {
+      suppressWatch = false;
+      mutating = false;
+    }
+  };
 
   checkCloudOnBoot();
 

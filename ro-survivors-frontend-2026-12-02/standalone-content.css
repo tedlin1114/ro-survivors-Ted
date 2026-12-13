@@ -1,0 +1,277 @@
+/* These overrides belong to the collection contents, never the shared NPC
+   window. Removing its wrapper restores every other NPC's original layout. */
+.standalone-collection {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  max-height: min(64vh, 600px);
+  max-height: min(64dvh, 600px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  touch-action: pan-y;
+}
+
+.standalone-collection .inv-filters {
+  flex-wrap: wrap;
+}
+
+.standalone-collection [data-sc-search] {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 36px;
+  font: inherit;
+  font-size: max(16px, 1em);
+}
+
+.standalone-collection .muted,
+.standalone-collection .cand-info small,
+.standalone-collection [data-sc-search]::placeholder {
+  color: var(--ro-blue-2);
+  opacity: 1;
+}
+
+.standalone-collection .sc-item-row {
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  min-width: 0;
+}
+
+.standalone-collection .sc-item-row--text {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.standalone-collection .sc-item-row .cand-info {
+  min-width: 0;
+}
+
+.standalone-collection .sc-item-row .cand-info b {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.standalone-collection .sc-item-row .ore-buy {
+  grid-column: auto;
+  min-width: 0;
+}
+
+.standalone-collection .sc-item-row .ore-buy .ro-btn {
+  min-height: 36px;
+  margin: 0;
+}
+
+#cp-inv-head .inv-chip,
+#cp-inv-equip {
+  min-height: 24px;
+}
+
+#cp-inv-head .inv-chip small {
+  font-size: inherit;
+  opacity: 1;
+}
+
+#cp-inv-head .inv-chip.active,
+#cp-inv-equip {
+  color: #fff;
+  background: linear-gradient(var(--ro-blue-2), var(--ro-blue-3));
+}
+
+/* A narrow tool strip beside the minimap, using the native HUD chrome. */
+#battle-controls {
+  --battle-target: 36px;
+  --battle-row: 28px; /* one-line rows: the speed button and the 自動 header */
+  position: absolute;
+  top: var(--col-t, 12px);
+  right: calc(var(--col-r, 12px) + var(--col-w, 160px) + 8px);
+  box-sizing: border-box;
+  width: 56px;
+  padding: 3px;
+  display: grid;
+  gap: 2px;
+  color: var(--ro-text);
+  background: var(--hud-panel);
+  border: 1px solid var(--ro-border);
+  border-radius: 9px;
+  box-shadow: var(--hud-shadow);
+  pointer-events: auto;
+  z-index: 6;
+  /* Very short screens scroll the open auto group instead of running off the bottom. */
+  --battle-controls-y: var(--col-t, 12px);
+  max-height: calc(100dvh - var(--battle-controls-y) - 8px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+#battle-controls::-webkit-scrollbar { display: none; }
+#battle-controls[hidden] { display: none; }
+/* The run-stats window is opened on purpose, so it sits above the battle strip and the
+   party loot feed (both z-index 6 in #hud) instead of being covered by them. */
+#run-stats { z-index: 7; }
+#hud.has-battle-controls #speed-btn { display: none; }
+.battle-auto-controls, .battle-auto-list { display: grid; gap: 2px; }
+.battle-auto-list[hidden] { display: none; }
+#battle-controls .battle-controls-title {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--battle-row);
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--ro-blue-3);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 14px;
+  text-align: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#battle-controls > button + .battle-auto-controls { padding-top: 2px; border-top: 1px solid var(--ro-line); }
+#battle-controls .battle-controls-title:hover { background: #dae4f7; }
+#battle-controls .battle-controls-title:focus-visible { outline: 2px solid var(--ro-blue-3); outline-offset: 1px; }
+.battle-auto-chevron { display: flex; transition: transform .15s ease; }
+.battle-auto-chevron svg { width: 12px; height: 12px; stroke-width: 2.6; }
+.battle-controls-title[aria-expanded="true"] .battle-auto-chevron { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .battle-auto-chevron { transition: none; } }
+#battle-controls .battle-control {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--battle-target);
+  margin: 0;
+  padding: 2px 0;
+  gap: 1px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #44577c;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+/* Speed reads as one short row, "2×" then its icon, as tall as the 自動 header. */
+#battle-controls .battle-control[data-battle-control="speed"] {
+  flex-direction: row-reverse;
+  gap: 3px;
+  min-height: var(--battle-row);
+}
+.battle-control-icon { display: flex; }
+.battle-control-icon svg { width: 14px; height: 14px; }
+.battle-control-label { white-space: nowrap; }
+.battle-control-check {
+  display: none;
+  position: absolute;
+  top: 2px;
+  right: 1px;
+  width: 12px;
+  height: 12px;
+}
+.battle-control-check svg { display: block; width: 100%; height: 100%; stroke-width: 3; }
+#battle-controls .battle-control:hover:not(:disabled) { background: #dae4f7; }
+#battle-controls .battle-control.active,
+#battle-controls .battle-control.active:hover:not(:disabled) {
+  color: #fff;
+  background: #24418e;
+  border-color: #172c64;
+}
+#battle-controls .battle-control.active:not([data-battle-control="speed"]) .battle-control-check {
+  display: block;
+}
+#battle-controls .battle-control:focus-visible {
+  outline: 2px solid var(--ro-blue-3);
+  outline-offset: 1px;
+}
+#battle-controls .battle-control:disabled { opacity: .5; cursor: default; }
+@media (pointer: coarse) {
+  #battle-controls {
+    --battle-target: 44px;
+    --battle-row: 32px;
+    --battle-controls-y: calc(var(--col-t, 12px) + 52px);
+    top: var(--battle-controls-y);
+  }
+}
+@media (max-width: 720px) and (orientation: portrait) {
+  #battle-controls {
+    --battle-target: 44px;
+    --battle-row: 32px;
+    --battle-controls-y: max(108px, var(--battle-controls-top, 0px));
+    top: var(--battle-controls-y);
+    left: max(8px, env(safe-area-inset-left));
+    right: auto;
+  }
+}
+
+/* 特殊副本 NPC: same two-column picker as the expedition captain. */
+.special-dungeons-window .sd-rules { margin: 0; padding-left: 18px; font-size: var(--fs-md); line-height: 1.5; }
+.special-dungeons-window .sd-rules li { margin: 2px 0; }
+.special-dungeons-window .sd-prize { display: flex; align-items: center; gap: 10px; font-size: var(--fs-md); }
+.special-dungeons-window .sd-prize .stg-loot.card { flex: none; width: 44px; height: 62px; padding: 0; overflow: hidden; }
+.special-dungeons-window .sd-prize .stg-loot.card img { width: 100%; height: 100%; object-fit: cover; image-rendering: auto; }
+.special-dungeons-window .sd-claimed { display: block; margin-top: 2px; color: var(--ro-blue-2); font-weight: 700; }
+.special-dungeons-window .diff-bank { justify-content: flex-start; margin-top: 0; }
+.special-dungeons-window .diff-note { display: block; margin-top: 6px; }
+body.pad-nav #sd-close { display: none; }
+
+.talent.advanced {
+  border-color: #9364bd;
+  background: #f5effb;
+}
+.talent.advanced.can, .talent.advanced.some {
+  border-color: #9364bd;
+  box-shadow: 0 0 6px #9364bd55;
+}
+.talent.advanced.maxed {
+  border-color: #74439e;
+  background: #e4d4f3;
+  box-shadow: 0 0 8px #9364bd66;
+}
+.talent.advanced .rank { color: #74439e; border-color: #9364bd; }
+.talent.advanced.maxed .rank { color: white; background: #74439e; border-color: #633787; }
+.talent.advanced::before {
+  content: "進";
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  padding: 0 3px;
+  border: 1px solid #9364bd;
+  border-radius: 4px;
+  background: #f5effb;
+  color: #633787;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.talent.advanced.locked { filter: none; opacity: .55; }
+.talent.advanced.locked img { filter: grayscale(1); }
+.advanced-talent-kind { margin: 5px 0; color: #74439e; }
+.advanced-skill-info p { margin: 5px 0 0; line-height: 1.5; }
+.advanced-talent-bonuses {
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--ro-line);
+}
+.advanced-talent-bonuses p { margin: 2px 0 0; line-height: 1.5; }
+.advanced-talent-current { color: var(--ro-blue-3); }
+.advanced-talent-next { color: var(--ro-muted); }
+
+.tree-head .spec-tag {
+  font-size: var(--fs-sm);
+  text-shadow: none;
+}

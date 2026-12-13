@@ -7,7 +7,7 @@
 #plaza-marquee{
   position:fixed;
   left:50%;
-  top:max(72px, calc(env(safe-area-inset-top) + 64px));
+  top:max(112px, calc(env(safe-area-inset-top) + 104px));
   transform:translateX(-50%);
   width:min(680px, calc(100vw - 24px));
   max-width:calc(100vw - 24px);
@@ -70,3 +70,22 @@
     font-size:11px;
   }
 }
+
+.ted-social-dialog{width:min(680px,calc(100vw - 24px));max-height:86dvh}
+.ted-social-stage{display:flex;flex-direction:column;gap:10px;max-height:58dvh;overflow:auto;padding-right:2px}
+.ted-inline-form{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ted-inline-form .ted-input{flex:1 1 200px;min-width:0}
+.ted-social-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;border-radius:8px;background:#eef3ff;margin-top:6px;flex-wrap:wrap}
+.ted-social-row.mine{background:#fff6dc;border:1px solid #d5a948}
+.ted-social-main{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}
+.ted-social-name{font-weight:700;color:#1b2f52}
+.ted-social-acts{display:flex;gap:6px;flex-wrap:wrap}
+.ted-chat-log{height:240px;overflow-y:auto;background:#ffffff;border:1px solid #b5c6e5;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.ted-chat-item{font-size:13px;line-height:1.45;padding:4px 8px;border-radius:8px;background:#f3f6fd;overflow-wrap:anywhere}
+.ted-chat-item.mine{background:#e3eeff}
+.ted-chat-author{font-weight:700;color:#274c8f;margin-right:4px}
+.ted-chat-body{color:#1c2d4a}
+.ted-boss-bar{height:16px;background:#dbe4f6;border-radius:999px;overflow:hidden;border:1px solid #8ea6d3;margin:8px 0}
+.ted-boss-fill{height:100%;background:linear-gradient(90deg,#d9384a,#f07a32);transition:width .35s ease}
+.ted-gift-list{max-height:42dvh;overflow-y:auto;display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.ted-gm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-top:8px}

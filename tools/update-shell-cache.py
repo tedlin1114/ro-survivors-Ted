@@ -34,6 +34,8 @@ for name in [
     'custom/advanced-trials.mjs',
     'custom/festival-mail-core.mjs',
     'custom/festival-mail.mjs',
+    'custom/online-core.mjs',
+    'custom/online-social.mjs',
 ]:
     if name not in names:
         names.append(name)
