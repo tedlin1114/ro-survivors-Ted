@@ -1,6 +1,26 @@
 const SPEEDS = [1, 2, 3, 4, 5];
 const COMPACT_KEY = "ro-survivors:battle-compact-drops";
 const AUTO_OPEN_KEY = "ro-survivors:battle-auto-open";
+const AUTO_CHOICES = ["autoPick", "autoChest", "autoDeity"];
+const AUTO_CHOICE_PREFIX = "ro-survivors:battle-choice:";
+
+export function restoreBattleAutoChoices(game, storage) {
+  try {
+    const source = storage ?? globalThis.localStorage;
+    for (const key of AUTO_CHOICES) {
+      const value = source?.getItem(AUTO_CHOICE_PREFIX + key);
+      if (value === "1" || value === "0") game[key] = value === "1";
+    }
+  } catch { /* Session-only setting. */ }
+}
+
+export function setBattleAutoChoice(game, key, enabled, storage) {
+  game[key] = enabled;
+  try {
+    (storage ?? globalThis.localStorage)?.setItem(AUTO_CHOICE_PREFIX + key, enabled ? "1" : "0");
+  } catch { /* Session-only setting. */ }
+}
+
 const icon = paths => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 const ICONS = {
   compact: icon('<path d="m12 3 6 7-6 7-6-7Z"/><path d="M5 21h14M3 14l2 3m16-3-2 3"/>'),
@@ -156,7 +176,7 @@ export function mountBattleControls({ game, enabled, text, getSpeed, setSpeed,
         compact = !compact;
         try { settingsStorage?.setItem(COMPACT_KEY, compact ? "1" : "0"); } catch { /* Session-only setting. */ }
       } else {
-        game[key] = !game[key];
+        setBattleAutoChoice(game, key, !game[key], settingsStorage);
         resolveBattleAutoChoice(game, key, { pickLevel, pickChest, closePicker });
       }
       checkpoint();
