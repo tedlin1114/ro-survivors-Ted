@@ -36,6 +36,7 @@ for name in [
     'custom/festival-mail.mjs',
     'custom/online-core.mjs',
     'custom/online-social.mjs',
+    'custom/hd-graphics.mjs',
 ]:
     if name not in names:
         names.append(name)
