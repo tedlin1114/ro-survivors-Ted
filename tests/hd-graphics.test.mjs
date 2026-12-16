@@ -202,3 +202,12 @@ test('generated HD map manifest covers all 23 game maps with existing non-empty 
     }
   }
 });
+
+test('startup metadata bundles match assets/manifest.json sprites and strs completely', () => {
+  const assetsDir = path.resolve(HD_MAPS_DIR, '..');
+  const manifest = JSON.parse(fs.readFileSync(path.join(assetsDir, 'manifest.json'), 'utf8'));
+  const spritesBundle = JSON.parse(fs.readFileSync(path.join(assetsDir, 'bundles/sprites-meta.json'), 'utf8'));
+  const strBundle = JSON.parse(fs.readFileSync(path.join(assetsDir, 'bundles/str-meta.json'), 'utf8'));
+  assert.deepEqual(Object.keys(spritesBundle).sort(), Object.keys(manifest.sprites || {}).sort());
+  assert.deepEqual(Object.keys(strBundle).sort(), Object.keys(manifest.str || {}).sort());
+});
