@@ -281,6 +281,58 @@ export function clearStaleRunBanners() {
   clearBellGuideHud();
 }
 
+// Compact mobile icon+short-label injector for #lobby-actions so ALL 9 buttons fit
+// cleanly inside a 2-row 390px dock without needing horizontal dragging.
+const MOBILE_LOBBY_LABELS = Object.freeze({
+  'lobby-char': ['🎒', '角色'],
+  'lobby-seed': ['🌱', '種子'],
+  'lobby-trial': ['🗼', '試煉'],
+  'lobby-friends': ['👥', '好友'],
+  'lobby-options': ['⚙', '設定'],
+  'lobby-town': ['⚔', '南門'],
+  'ted-cloud-lobby': ['☁', '雲端'],
+  'ted-backup-lobby': ['💾', '備份'],
+  'lobby-switch': ['⇄', '換角'],
+});
+
+export function installLobbyActionsDragScroll() {
+  if (typeof document === 'undefined') return;
+  const bar = document.getElementById('lobby-actions');
+  if (!bar) return;
+
+  const ensureLabels = () => {
+    for (const [id, [ico, label]] of Object.entries(MOBILE_LOBBY_LABELS)) {
+      const btn = document.getElementById(id);
+      if (!btn || btn.querySelector('.ted-m-lbl')) continue;
+      const span = document.createElement('span');
+      span.className = 'ted-m-lbl';
+      span.setAttribute('aria-hidden', 'true');
+      span.innerHTML = `<span class="ted-m-ico">${ico}</span><span>${label}</span>`;
+      btn.appendChild(span);
+    }
+  };
+
+  ensureLabels();
+  if (bar.dataset.tedCompactDock === '1') return;
+  bar.dataset.tedCompactDock = '1';
+
+  // Keep touch events inside the bottom dock from walking the character underneath
+  for (const ev of ['touchstart', 'pointerdown']) {
+    bar.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+  }
+
+  // Re-attach compact span if cloud-sync updates #ted-cloud-lobby textContent asynchronously
+  if (typeof MutationObserver !== 'undefined') {
+    let syncing = false;
+    const obs = new MutationObserver(() => {
+      if (syncing) return;
+      syncing = true;
+      try { ensureLabels(); } finally { syncing = false; }
+    });
+    obs.observe(bar, { childList: true, subtree: true });
+  }
+}
+
 // Card-aware Monster Base HP Balance:
 // Raises baseline monster HP by stage tier and adds smooth scaling per socketed card
 // so card builds still feel strong without making stages trivial one-shots.

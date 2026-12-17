@@ -38,6 +38,8 @@ for name in [
     'custom/online-social.mjs',
     'custom/hd-graphics.mjs',
     'custom/step0-fixes.mjs',
+    'custom/seed-challenge-core.mjs',
+    'custom/seed-challenge.mjs',
 ]:
     if name not in names:
         names.append(name)

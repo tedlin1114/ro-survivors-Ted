@@ -89,3 +89,84 @@
 .ted-boss-fill{height:100%;background:linear-gradient(90deg,#d9384a,#f07a32);transition:width .35s ease}
 .ted-gift-list{max-height:42dvh;overflow-y:auto;display:flex;flex-direction:column;gap:4px;margin-top:8px}
 .ted-gm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-top:8px}
+
+/* Compact 2-row icon dock on mobile/touch (no horizontal dragging needed; every button fits cleanly in 390px) */
+#lobby-actions .ted-m-lbl{display:none}
+@media(max-width:960px),(pointer:coarse){
+  #lobby-actions{
+    left:8px!important;
+    right:8px!important;
+    bottom:max(8px,env(safe-area-inset-bottom))!important;
+    top:auto!important;
+    transform:none!important;
+    width:auto!important;
+    max-width:calc(100vw - 16px)!important;
+    display:grid!important;
+    grid-template-columns:repeat(5,minmax(0,1fr))!important;
+    gap:5px!important;
+    padding:6px!important;
+    border-radius:14px;
+    background:rgba(12,18,34,.62);
+    backdrop-filter:blur(6px);
+    -webkit-backdrop-filter:blur(6px);
+    box-sizing:border-box;
+    overflow:visible!important;
+  }
+  #lobby-actions .ro-btn{
+    position:relative;
+    width:100%!important;
+    min-width:0!important;
+    min-height:36px!important;
+    padding:4px 2px!important;
+    margin:0!important;
+    display:inline-flex!important;
+    align-items:center!important;
+    justify-content:center!important;
+    font-size:0!important;
+    line-height:1!important;
+    overflow:visible!important;
+    box-sizing:border-box;
+  }
+  #lobby-actions .ro-btn kbd{display:none!important}
+  #lobby-actions .ro-btn .ted-m-lbl{
+    display:inline-flex!important;
+    align-items:center;
+    justify-content:center;
+    gap:3px;
+    font-size:11.5px!important;
+    font-weight:800;
+    line-height:1.1;
+    white-space:nowrap;
+  }
+  #lobby-actions .ro-btn .ted-m-ico{
+    font-size:13px!important;
+    line-height:1;
+  }
+  #lobby-actions .fr-badge{
+    position:absolute;
+    top:-5px;
+    right:-3px;
+    font-size:10px!important;
+    line-height:14px;
+    padding:0 4px;
+    margin:0;
+  }
+  /* Logical mobile order: Row 1 core gameplay, Row 2 town/account utilities */
+  #lobby-char{order:1}
+  #lobby-seed{order:2}
+  #lobby-trial{order:3}
+  #lobby-friends{order:4}
+  #lobby-options{order:5}
+  #lobby-town{order:6}
+  #ted-cloud-lobby{order:7}
+  #ted-backup-lobby{order:8}
+  #lobby-switch{order:9}
+
+  /* Lift NPC prompt & chat box cleanly above the 2-row bottom dock */
+  #lobby-prompt{
+    bottom:calc(max(8px,env(safe-area-inset-bottom)) + 98px)!important;
+  }
+  #lobby-chat{
+    bottom:calc(max(8px,env(safe-area-inset-bottom)) + 96px)!important;
+  }
+}

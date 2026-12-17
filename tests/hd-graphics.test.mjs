@@ -113,8 +113,9 @@ test('HD mode selection controls sprite scale, 3D pixel ratio, anisotropy, and n
 
   setHdMode('hd3');
   assert.equal(getHdSpriteScale(), 3);
-  assert.equal(getWorldPixelRatio('hd3', 3, 'high'), 3);
-  assert.equal(getWorldPixelRatio('hd3', 2, 'high'), 2);
+  assert.equal(getWorldPixelRatio('hd3', 3, 'high', false), 3);
+  assert.equal(getWorldPixelRatio('hd3', 2, 'high', false), 2);
+  assert.equal(getWorldPixelRatio('hd3', 3, 'high', true), 2);
   assert.equal(getTargetAnisotropy('hd3', 16), 16);
   assert.deepEqual(events.slice(-2), ['hd2', 'hd3']);
   off();

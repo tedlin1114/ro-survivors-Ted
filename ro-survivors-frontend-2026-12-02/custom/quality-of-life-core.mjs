@@ -3,7 +3,7 @@ import { validateFestivalState, validateLocalGmState } from './festival-mail-cor
 // Pure rules shared by the game UI and regression tests.
 export const QUALITIES = ['普通', '優良', '稀有', '史詩', '傳說'];
 export const SAVE_KEYS = ['characters.v1', 'account.v1', 'achievements.v1', 'pets.v1', 'cosmetics.v1', 'profile.v1', 'difficulty.v1'].map(k => 'ro-survivors.' + k);
-export const isSaveKey = key => SAVE_KEYS.includes(key) || /^ro-survivors\.run\.v1\.[a-zA-Z0-9_-]+$/.test(key);
+export const isSaveKey = key => SAVE_KEYS.includes(key) || key === 'ro-survivors-ted.seed-challenge.v1' || /^ro-survivors\.run\.v1\.[a-zA-Z0-9_-]+$/.test(key);
 export const isLocalDeveloper = hostname =>
   ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(hostname) ||
   (/^(10\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})|192\.168\.(\d{1,3})\.(\d{1,3})|172\.(1[6-9]|2\d|3[01])\.(\d{1,3})\.(\d{1,3})|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.(\d{1,3})\.(\d{1,3}))$/.test(hostname) &&

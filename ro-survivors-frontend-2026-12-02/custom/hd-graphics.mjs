@@ -17,13 +17,17 @@ let cachedMode = null;
 let cachedHdMaps = null;
 let cachedManifestPromise = null;
 
+export function isMobileTouchDevice() {
+  try {
+    if (globalThis.matchMedia?.('(pointer: coarse)')?.matches) return true;
+    if ((globalThis.navigator?.maxTouchPoints ?? 0) > 0) return true;
+  } catch {}
+  return false;
+}
+
 export function getDefaultHdMapsEnabled(isTouch) {
   if (typeof isTouch === 'boolean') return !isTouch;
-  try {
-    if (globalThis.matchMedia?.('(pointer: coarse)')?.matches) return false;
-    if ((globalThis.navigator?.maxTouchPoints ?? 0) > 0) return false;
-  } catch {}
-  return true;
+  return !isMobileTouchDevice();
 }
 
 export function getHdMapsEnabled() {
@@ -146,13 +150,13 @@ export function getHdSpriteScale(mode = getHdMode()) {
   return mode === 'hd3' ? 3 : mode === 'hd2' ? 2 : 1;
 }
 
-export function getWorldPixelRatio(mode = getHdMode(), dpr = 1, resLevel = 'high') {
+export function getWorldPixelRatio(mode = getHdMode(), dpr = 1, resLevel = 'high', isMobile = isMobileTouchDevice()) {
   const safeDpr = Math.max(1, Number(dpr) || 1);
   const isMid = resLevel === 'mid' || resLevel === 'medium';
   if (mode === 'off') {
     return resLevel === 'low' ? 0.65 : isMid ? 0.85 : 1;
   }
-  const cap = mode === 'hd3' ? 3 : 2;
+  const cap = isMobile ? 2 : (mode === 'hd3' ? 3 : 2);
   const mul = resLevel === 'low' ? 0.65 : isMid ? 0.85 : 1;
   return Math.max(1, Math.min(safeDpr, cap) * mul);
 }
@@ -389,8 +393,11 @@ export function buildHdSpriteCanvas(sourceResource, frames, desiredScale = getHd
   const srcH = sourceResource.naturalHeight || sourceResource.height || 0;
   if (srcW <= 0 || srcH <= 0) return null;
 
-  let scale = desiredScale;
-  while (scale > 1 && (srcW * scale > maxTexSize || srcH * scale > maxTexSize)) {
+  const mobile = isMobileTouchDevice();
+  const dimLimit = mobile ? Math.min(maxTexSize, 2048) : maxTexSize;
+  const pixelBudget = mobile ? 2_500_000 : 12_000_000;
+  let scale = mobile ? Math.min(desiredScale, 2) : desiredScale;
+  while (scale > 1 && (srcW * scale > dimLimit || srcH * scale > dimLimit || srcW * srcH * scale * scale > pixelBudget)) {
     scale--;
   }
   if (scale <= 1) return null;
