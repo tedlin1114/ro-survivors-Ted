@@ -37,6 +37,7 @@ for name in [
     'custom/online-core.mjs',
     'custom/online-social.mjs',
     'custom/hd-graphics.mjs',
+    'custom/step0-fixes.mjs',
 ]:
     if name not in names:
         names.append(name)
