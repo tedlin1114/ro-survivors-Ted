@@ -232,6 +232,23 @@ export function mountPlazaMarquee({ readAccount, isInLobby, onOpenMailbox, onPos
   let disposed = false;
   let lastText = '';
 
+  const syncMarqueeTop = () => {
+    if (disposed || bar.classList.contains('hidden')) return;
+    const place = document.getElementById('lobby-place');
+    if (!place) return;
+    const rect = place.getBoundingClientRect();
+    if (rect.height <= 0) return;
+    const zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1;
+    const topPx = Math.max(92, Math.ceil((rect.bottom + 8) / zoom));
+    bar.style.top = `${topPx}px`;
+  };
+  const onViewportChange = () => {
+    syncMarqueeTop();
+    setTimeout(syncMarqueeTop, 180);
+  };
+  window.addEventListener('resize', onViewportChange);
+  window.addEventListener('orientationchange', onViewportChange);
+
   const refresh = async () => {
     if (disposed || !isInLobby()) {
       bar.classList.add('hidden');
@@ -269,6 +286,8 @@ export function mountPlazaMarquee({ readAccount, isInLobby, onOpenMailbox, onPos
       textEl.style.setProperty('--marquee-duration', `${durationSec}s`);
     }
     bar.classList.remove('hidden');
+    requestAnimationFrame(syncMarqueeTop);
+    setTimeout(syncMarqueeTop, 220);
   };
 
   activeMarqueeRefresh = refresh;
@@ -285,6 +304,8 @@ export function mountPlazaMarquee({ readAccount, isInLobby, onOpenMailbox, onPos
 
   return () => {
     disposed = true;
+    window.removeEventListener('resize', onViewportChange);
+    window.removeEventListener('orientationchange', onViewportChange);
     if (activeMarqueeRefresh === refresh) activeMarqueeRefresh = null;
     bar.classList.add('hidden');
   };

@@ -1,0 +1,466 @@
+/* Tablet & adaptive viewport layout fixes (iPad Portrait/Landscape, Android tablets, Safari dynamic toolbar).
+   Loaded last in index.html so it cleanly overrides desktop-only assumptions without breaking Phone or Desktop. */
+
+/* 1. Dynamic viewport height (100dvh) & safe-area bounds so Safari/Chrome toolbars never cut off bottom UI */
+html, body {
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+#stage,
+#hud,
+#lobby-ui {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+}
+
+.overlay {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  padding:
+    max(8px, env(safe-area-inset-top))
+    max(8px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-left));
+}
+
+/* Never let any modal exceed the visible safe viewport even when --ui zoom is > 1 */
+.overlay > .ro-window {
+  max-width: calc((100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--ui, 1)) !important;
+  max-height: calc((100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / var(--ui, 1)) !important;
+  box-sizing: border-box;
+}
+
+.stages-window {
+  height: min(640px, calc((100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / var(--ui, 1)));
+}
+
+.wiki-window {
+  height: min(740px, calc((100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / var(--ui, 1)));
+}
+
+.create-window {
+  max-height: calc((100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / var(--ui, 1));
+}
+
+.fe-splash {
+  height: min(540px, calc((100dvh - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / var(--ui, 1)));
+}
+
+.ted-seed-win {
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+
+/* Prevent touch tablets (including iPad with trackpad/keyboard) from getting oversized desktop auto-zoom */
+@media (pointer: coarse), (any-pointer: coarse) {
+  html:not([style*="--ui"]) {
+    --ui: 1;
+  }
+}
+html.touch:not([style*="--ui"]) {
+  --ui: 1;
+}
+
+/* CharSelect (#charselect): prevent #profile-bar and #sp-top from colliding with .brand on 821px..1260px tablets */
+@media (max-width: 1260px), (pointer: coarse), (any-pointer: coarse) {
+  #charselect {
+    padding-top: max(56px, calc(env(safe-area-inset-top) + 48px));
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    justify-content: safe center;
+    overflow-y: auto;
+  }
+  #charselect .brand {
+    order: -2;
+    margin-bottom: 6px;
+    flex: none;
+  }
+  #charselect #profile-bar {
+    position: static;
+    order: -1;
+    flex: none;
+    margin: 0 0 8px;
+    align-self: center;
+    width: min(780px, calc((100vw - 32px) / var(--ui, 1)));
+  }
+}
+@media (max-width: 520px) {
+  #sp-top {
+    max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 5px;
+  }
+  #charselect {
+    padding-top: max(92px, calc(env(safe-area-inset-top) + 84px));
+  }
+}
+@media (min-width: 721px) and (max-height: 720px) {
+  #charselect .brand {
+    display: none;
+  }
+  #charselect .select-window {
+    max-height: calc((100dvh - 154px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / var(--ui, 1)) !important;
+  }
+}
+
+/* 2. Plaza (#lobby-ui) responsive layout across Phone, Tablet Portrait, Tablet Landscape, and Desktop */
+
+/* Phone & Tablet Portrait (<= 900px): keep #lobby-place at top and 5x2 compact dock centered at bottom */
+@media (max-width: 900px) {
+  .in-lobby:not(.in-south-gate-town) #lobby-place {
+    top: max(10px, env(safe-area-inset-top)) !important;
+  }
+  #lobby-actions {
+    left: 50% !important;
+    right: auto !important;
+    bottom: max(8px, env(safe-area-inset-bottom)) !important;
+    top: auto !important;
+    transform: translateX(-50%) !important;
+    width: min(620px, calc(100vw - 16px)) !important;
+    max-width: calc(100vw - 16px) !important;
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+    padding: 6px !important;
+    border-radius: 14px;
+    background: rgba(12, 18, 34, .64);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    box-sizing: border-box;
+    overflow: visible !important;
+  }
+  #lobby-actions .ro-btn {
+    position: relative;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 36px !important;
+    padding: 4px 2px !important;
+    margin: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 0 !important;
+    line-height: 1 !important;
+    overflow: visible !important;
+    box-sizing: border-box;
+  }
+  #lobby-actions .ro-btn kbd { display: none !important; }
+  #lobby-actions .ro-btn .ted-m-lbl {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 11.5px !important;
+    font-weight: 800;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  #lobby-actions .ro-btn .ted-m-ico {
+    font-size: 13px !important;
+    line-height: 1;
+  }
+  #lobby-prompt {
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 98px) !important;
+  }
+  #lobby-chat,
+  html.touch #lobby-chat,
+  html.touch #lobby-chat.open,
+  html.touch #lobby-chat.typing {
+    top: auto !important;
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 96px) !important;
+    max-height: min(32dvh, 210px);
+  }
+}
+
+/* Tablet Landscape & Medium Screens (901px..1240px, plus any wide touch tablet even with keyboard/trackpad):
+   Single-row compact bottom dock so top-center #lobby-place is NEVER covered and vertical play space stays wide open */
+@media (min-width: 901px) and (max-width: 1240px),
+       (min-width: 901px) and (pointer: coarse),
+       (min-width: 901px) and (any-pointer: coarse) {
+  .in-lobby:not(.in-south-gate-town) #lobby-place {
+    top: max(10px, env(safe-area-inset-top)) !important;
+  }
+  #local-test-tools {
+    flex-direction: row !important;
+    top: max(10px, env(safe-area-inset-top)) !important;
+    right: max(12px, env(safe-area-inset-right)) !important;
+  }
+  #local-test-tools .ro-btn {
+    min-height: 36px !important;
+    padding: 5px 10px !important;
+  }
+  #lobby-actions,
+  #local-test-tools + #lobby-actions {
+    left: 50% !important;
+    right: auto !important;
+    bottom: max(10px, env(safe-area-inset-bottom)) !important;
+    top: auto !important;
+    transform: translateX(-50%) !important;
+    width: min(820px, calc(100vw - 24px)) !important;
+    max-width: calc(100vw - 24px) !important;
+    display: grid !important;
+    grid-template-columns: repeat(9, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+    padding: 6px 8px !important;
+    border-radius: 14px;
+    background: rgba(12, 18, 34, .64);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    box-sizing: border-box;
+    overflow: visible !important;
+  }
+  #lobby-actions .ro-btn {
+    position: relative;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 36px !important;
+    padding: 4px 3px !important;
+    margin: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 0 !important;
+    line-height: 1 !important;
+    overflow: visible !important;
+    box-sizing: border-box;
+  }
+  #lobby-actions .ro-btn kbd { display: none !important; }
+  #lobby-actions .ro-btn .ted-m-lbl {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 12px !important;
+    font-weight: 800;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  #lobby-actions .ro-btn .ted-m-ico {
+    font-size: 13.5px !important;
+    line-height: 1;
+  }
+  #lobby-actions .fr-badge {
+    position: absolute;
+    top: -5px;
+    right: -3px;
+    font-size: 10px !important;
+    line-height: 14px;
+    padding: 0 4px;
+    margin: 0;
+  }
+  #lobby-char { order: 1; }
+  #lobby-seed { order: 2; }
+  #lobby-trial { order: 3; }
+  #lobby-friends { order: 4; }
+  #lobby-options { order: 5; }
+  #lobby-town { order: 6; }
+  #ted-cloud-lobby { order: 7; }
+  #ted-backup-lobby { order: 8; }
+  #lobby-switch { order: 9; }
+
+  #lobby-prompt {
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 60px) !important;
+  }
+  #lobby-chat,
+  html.touch #lobby-chat,
+  html.touch #lobby-chat.open,
+  html.touch #lobby-chat.typing {
+    top: auto !important;
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 60px) !important;
+    left: max(12px, env(safe-area-inset-left));
+    right: auto;
+    width: min(380px, calc(100vw - 24px));
+    max-height: min(36dvh, 230px);
+  }
+}
+
+/* Desktop (>= 1241px, fine pointer only, no touch): wrap top-right actions cleanly so they never reach #lobby-place */
+@media (min-width: 1241px) and (pointer: fine) and (not (any-pointer: coarse)) {
+  html:not(.touch) #lobby-actions {
+    max-width: calc(50vw - 140px);
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
+
+/* Plaza marquee default fallback clearance (JS in festival-mail.mjs also syncs top to #lobby-place.bottom + 8px) */
+#plaza-marquee {
+  top: max(122px, calc(env(safe-area-inset-top) + 114px));
+  width: min(620px, calc(100vw - 24px));
+}
+
+/* 3. Battle HUD (#hud) — fix html.touch #timer-box collision and tablet portrait/landscape crowding */
+
+/* Fix upstream bug where html.touch #timer-box sets right: 60px while left: 50% + translate(-50%) is still active on tablets */
+@media (min-width: 721px) and (min-height: 501px) {
+  html.touch #timer-box {
+    left: 50% !important;
+    right: auto !important;
+    top: max(10px, env(safe-area-inset-top)) !important;
+    transform: translateX(-50%) !important;
+    width: auto !important;
+    align-items: center !important;
+  }
+  /* Keep touch pause button aligned beside minimap instead of overlapping it */
+  html.touch .tc-pause {
+    right: calc(var(--col-r, 12px) + var(--col-w, 160px) + 8px);
+    top: var(--col-t, 12px);
+  }
+}
+
+/* Tablet Portrait & narrow tablet (721px..980px): compact side panels so Left / Center / Right HUD never collide */
+@media (min-width: 721px) and (max-width: 980px) and (min-height: 501px) {
+  :root {
+    --col-w: 124px;
+    --col-r: max(10px, env(safe-area-inset-right));
+    --col-t: max(10px, env(safe-area-inset-top));
+  }
+  #basic-info,
+  html.touch #basic-info {
+    width: 222px;
+    left: max(10px, env(safe-area-inset-left));
+    top: var(--col-t);
+  }
+  #basic-info .hud-portrait {
+    width: 58px;
+    height: 58px;
+  }
+  #basic-info .hud-lv {
+    font-size: var(--fs-xs);
+    padding: 0 6px;
+    bottom: -6px;
+  }
+  #basic-info .hud-bars {
+    padding: 0 8px 4px 36px;
+    margin-left: -28px;
+  }
+  #basic-info .hud-name {
+    font-size: var(--fs-sm);
+    margin: 0 -8px 0 -36px;
+    padding: 2px 8px 2px 36px;
+  }
+  #basic-info .bar.hp {
+    height: 14px;
+    margin-top: 4px;
+  }
+  #basic-info .hud-exp {
+    margin-top: 3px;
+  }
+  #minimap {
+    width: var(--col-w);
+    top: var(--col-t);
+    right: var(--col-r);
+  }
+  #battle-controls {
+    right: calc(var(--col-r) + var(--col-w) + 8px);
+  }
+  .ted-run-controls {
+    max-width: 215px;
+  }
+  .ted-run-controls .ro-btn {
+    font-size: 10.5px;
+    padding: 3px 7px;
+  }
+  #buffs,
+  html.touch #buffs {
+    left: max(10px, env(safe-area-inset-left));
+    top: calc(var(--col-t) + 74px);
+    max-width: calc(50vw - 140px);
+  }
+}
+
+/* Tablet Landscape (981px..1180px): slightly trim side panels for clean center clearance */
+@media (min-width: 981px) and (max-width: 1180px) and (min-height: 501px) {
+  :root {
+    --col-w: 146px;
+    --col-r: max(12px, env(safe-area-inset-right));
+    --col-t: max(10px, env(safe-area-inset-top));
+  }
+  #basic-info,
+  html.touch #basic-info {
+    width: 274px;
+    left: max(12px, env(safe-area-inset-left));
+    top: var(--col-t);
+  }
+  #minimap {
+    width: var(--col-w);
+    top: var(--col-t);
+    right: var(--col-r);
+  }
+  #battle-controls {
+    right: calc(var(--col-r) + var(--col-w) + 8px);
+  }
+}
+
+/* Seed challenge HUD pill: stay cleanly under #basic-info on the left, NEVER colliding with center #timer-box / .ted-run-controls */
+#ted-seed-hud {
+  left: max(12px, env(safe-area-inset-left)) !important;
+  top: calc(max(10px, env(safe-area-inset-top)) + 92px) !important;
+  max-width: min(300px, calc(50vw - 150px)) !important;
+  white-space: normal !important;
+  line-height: 1.3 !important;
+  border-radius: 10px !important;
+  box-sizing: border-box;
+}
+@media (min-width: 721px) and (max-width: 980px) {
+  #ted-seed-hud {
+    left: max(10px, env(safe-area-inset-left)) !important;
+    top: calc(max(10px, env(safe-area-inset-top)) + 74px) !important;
+    max-width: min(224px, calc(50vw - 134px)) !important;
+    font-size: 11px !important;
+    padding: 4px 9px !important;
+  }
+}
+@media (max-width: 720px) {
+  #ted-seed-hud {
+    left: max(8px, env(safe-area-inset-left)) !important;
+    top: calc(max(8px, env(safe-area-inset-top)) + 74px) !important;
+    max-width: calc(100vw - 136px) !important;
+    font-size: 11px !important;
+    padding: 4px 8px !important;
+  }
+}
+
+/* 4. Short Tablet Landscape (e.g. iPad Safari with address + tab bar: 1024x620..700) */
+@media (min-width: 721px) and (max-height: 700px) {
+  #splash:has(#sp-today:not([hidden])):not(.menu, .sp-updating, .sp-checking) {
+    row-gap: 10px;
+    padding-top: max(12px, env(safe-area-inset-top));
+    padding-bottom: max(56px, calc(env(safe-area-inset-bottom) + 48px));
+  }
+  #sp-today .sp-today-body {
+    height: auto;
+    max-height: min(170px, 24dvh);
+    padding: 10px 14px;
+    font-size: var(--fs-md);
+  }
+  #skillbar,
+  html.touch #skillbar {
+    bottom: max(8px, env(safe-area-inset-bottom));
+    padding: 4px;
+    gap: 4px;
+  }
+  #skillbar .skill-slot {
+    width: 42px;
+    height: 42px;
+  }
+  #runitems,
+  html.touch #runitems {
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 58px);
+  }
+  #pk-cards {
+    gap: 16px;
+    padding: 14px 18px;
+  }
+  .pk-card {
+    min-height: 235px;
+    padding: 18px 12px 12px;
+  }
+}

@@ -40,6 +40,7 @@ for name in [
     'custom/step0-fixes.mjs',
     'custom/seed-challenge-core.mjs',
     'custom/seed-challenge.mjs',
+    'custom/tablet-responsive.css',
 ]:
     if name not in names:
         names.append(name)
