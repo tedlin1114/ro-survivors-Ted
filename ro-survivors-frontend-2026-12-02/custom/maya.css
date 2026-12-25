@@ -1,0 +1,22 @@
+#maya,#album{box-sizing:border-box;width:min(560px,96vw);max-height:94dvh;overflow:auto;padding:0;border:2px solid #eac487;border-radius:15px;background:#21192a;color:#fff3db;font:15px/1.55 system-ui;box-shadow:0 14px 60px #0009}
+#maya::backdrop,#album::backdrop{background:#100b19c9}
+:is(#maya,#album) header{display:flex;align-items:center;justify-content:space-between;background:#513344;padding:7px 13px;font-weight:bold;gap:5px}
+:is(#maya,#album) button,#cp-wardrobe button{cursor:pointer;background:#ffdc98;color:#422339;border:1px solid #915637;padding:7px 12px;border-radius:9px;font-weight:bold}
+:is(#maya,#album) section{padding:12px 18px}
+#maya strong,#maya b{display:block;color:#ffd186}
+#maya #raid{display:block;width:100%;margin:12px 0}
+#maya h3{font-size:14px;margin:0}
+#maya meter{width:100%;display:block}
+#maya main{height:min(65dvh,420px);background:radial-gradient(ellipse,#b87b48,#492331 77%);position:relative;overflow:hidden}
+#maya svg{height:42%;display:block;margin:auto;filter:drop-shadow(0 7px 5px #180e22aa)}
+#maya nav{position:absolute;inset:43% 0 0;display:flex}
+#maya nav button{width:33.333%;background:#faba6017;border-color:#f7ca8555;display:flex;justify-content:center;align-items:end;color:white}
+#maya nav img,#maya i{position:absolute;pointer-events:none;bottom:25%;width:28%;height:72%;object-fit:contain;transform:translateX(-50%)}
+#maya i{border:4px solid #ff553e;border-radius:50%;background:#ff1f2166;box-shadow:0 0 15px #ff5d2f}
+#cp-wardrobe{max-width:100%;font-size:12px}
+#cp-wardrobe select{max-width:100%;font-size:12px}
+#cp-wardrobe small{display:block}
+#album section div{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:5px}
+#album span{padding:5px;border-radius:7px;background:#493447;text-align:center;overflow-wrap:anywhere}
+#album img{display:block;height:32px;margin:auto}
+#album .locked{opacity:.55}

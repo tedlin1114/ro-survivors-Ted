@@ -1,0 +1,43 @@
+#camp{--gold:#ffdc86;color:#f2f6ff;background:#152940;border:1px solid #7090a6;border-radius:16px;box-shadow:0 16px 64px #06102499;padding:12px;box-sizing:border-box;width:min(940px,98vw);max-width:100vw;max-height:96dvh;font:15px/1.45 system-ui,sans-serif;touch-action:manipulation;overscroll-behavior:contain}
+#camp::backdrop{background:#07172bd9}
+#camp header,#camp footer,#camp .camp-strip{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#camp strong{margin-right:auto;font-size:clamp(14px,2.1vw,21px);color:var(--gold);font-variant-numeric:tabular-nums}
+#camp button{font:inherit;font-weight:700;color:inherit;background:#26435d;border-radius:9px;border:1px solid #557b97;min-height:36px;padding:6px 12px;cursor:pointer;touch-action:manipulation}
+#camp button:hover:not(:disabled){background:#385e78}
+#camp button:disabled{opacity:.55;cursor:default}
+#camp button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--gold);background:#30526a}
+#camp .camp-gold,#camp .camp-cover button:first-of-type{background:var(--gold);color:#322410}
+#camp .camp-strip{background:linear-gradient(95deg,#0a1f37ed,#1927379c),url('../assets/stages/goblin_camp.jpg') center/cover;padding:16px;border-radius:8px;margin:10px 0;color:var(--gold)}
+#camp .camp-roster,#camp .camp-units{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:10px 0}
+#camp .camp-roster button,#camp .camp-units button{min-width:0;display:grid;grid-template-columns:40% 1fr;text-align:left;padding:5px;align-items:center}
+#camp img{grid-row:span 2;width:100%;height:65px;object-fit:contain}
+#camp b,#camp small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#camp small{color:#b4e8fd}
+#camp footer{font-size:14px;min-height:38px}
+#camp footer span{flex:1}
+#camp.camp-match{display:flex;flex-direction:column;gap:4px;overflow:auto}
+#camp.camp-match:not([open]){display:none}
+#camp canvas{width:100%;height:min(39vw,calc(94dvh - 195px));min-height:130px;display:block;background:url('../assets/camp/grove.webp') center/100% 100%;border-radius:7px;touch-action:none;cursor:crosshair}
+#camp .camp-units{grid-template-columns:repeat(8,minmax(0,1fr));margin:0;gap:3px;font-size:13px}
+#camp .camp-units img{height:48px}
+#camp .camp-cover{position:absolute;inset:0;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:10px;text-align:center;background:#09182deb}
+#camp .camp-cover h2,#camp .camp-cover p{width:100%;margin:0 0 10px}
+#camp .camp-cover h2{color:var(--gold)}
+@media(max-width:700px){
+ #camp{font-size:13px;padding:8px}
+ #camp .camp-roster{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #camp .camp-units{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #camp button{padding:5px}
+ #camp footer{font-size:12px}
+ #camp canvas{height:52vw}
+}
+@media(max-height:490px) and (orientation:landscape){
+ #camp{padding:5px;font-size:12px;max-height:99dvh}
+ #camp .camp-units{grid-template-columns:repeat(8,minmax(0,1fr));font-size:11px}
+ #camp .camp-units img{height:33px}
+ #camp canvas{height:calc(98dvh - 146px)}
+ #camp footer{min-height:34px;font-size:12px}
+ #camp button{padding:4px 7px;min-height:32px}
+ #camp .camp-roster{grid-template-columns:repeat(5,minmax(0,1fr))}#camp .camp-roster img{height:40px}
+ #camp .camp-strip{padding:6px;margin:4px 0}
+}

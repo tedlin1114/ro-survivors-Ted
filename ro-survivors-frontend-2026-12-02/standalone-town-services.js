@@ -19,6 +19,7 @@ export const TOWN_GATE_DX = -4.5;
 // festival host nearer the gate on the east.
 export const TOWN_PLAZA_LAYOUT = Object.freeze({
   event: { x: 0, y: -15, dir: 0 },
+  designer: { x: -7, y: -18, dir: 7 },
   festival: { x: 7, y: -18, dir: 1 },
   chronicle: { x: -4, y: -15, dir: 7 },
   captain: { x: 4, y: -15, dir: 0 },

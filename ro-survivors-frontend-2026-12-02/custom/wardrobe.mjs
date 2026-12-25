@@ -1,4 +1,4 @@
-// Local visual trial. The selection is independent of character and cloud saves.
+// Legacy local choices are used until a character saves an account style.
 import { isLocalDeveloper } from './quality-of-life-core.mjs';
 
 const key = 'ro-survivors-ted.mage-wardrobe';
@@ -15,7 +15,7 @@ const groups = [
 ];
 const mounted = { knight_peco: '騎士騎乘裝', crusader_peco: '十字軍騎乘裝' };
 const poses = new Map([['idle', '待機'], ['walk', '移動'], ['cast', '施法'], ['attack', '攻擊'], ['hurt', '受擊']]);
-const allowed = () => isLocalDeveloper(location.hostname);
+
 
 function choices(character, original) {
   const group = original.endsWith('_peco') ? mounted : groups.find(group => Object.hasOwn(group, character.job));
@@ -27,7 +27,7 @@ function choices(character, original) {
 
 function selected(character, options) {
   try {
-    const value = localStorage.getItem(`${key}.${character.id}`);
+    const value = Wardrobe.readStyle?.(character.id) ?? (isLocalDeveloper(location.hostname) ? localStorage.getItem(`${key}.${character.id}`) : null);
     if (options.has(value)) return value;
   } catch {}
   return 'original';
@@ -35,7 +35,7 @@ function selected(character, options) {
 
 export const Wardrobe = {
   visual(character, original) {
-    if (!allowed()) return [original, character.look];
+
     const choice = selected(character, choices(character, original));
     if (choice.startsWith('dye:')) {
       return [original, { ...character.look, cloth: Number(choice.slice(4)) }];
@@ -43,10 +43,10 @@ export const Wardrobe = {
     return [choice === 'original' ? original : choice, character.look];
   },
 
-  mount(character, original, { apply, previewPose }) {
+  mount(character, original, { apply, previewPose, saveStyle, collection }) {
     const slot = document.getElementById('cp-wardrobe');
     slot.replaceChildren();
-    slot.hidden = !allowed();
+    slot.hidden = false;
     if (slot.hidden) return;
 
     function picker(label, choices, value) {
@@ -61,6 +61,10 @@ export const Wardrobe = {
     }
 
     const outfits = choices(character, original);
+    const album = document.createElement('button');
+    album.textContent = '時裝設計師 ・ 收藏';
+    album.onclick = () => openAlbum(collection);
+    slot.append(album);
     const outfit = picker('角色服裝', outfits, selected(character, outfits));
     const pose = picker('預覽動作', poses, 'idle');
     const note = document.createElement('small');
@@ -71,7 +75,7 @@ export const Wardrobe = {
     outfit.onchange = async () => {
       outfit.disabled = true;
       try {
-        localStorage.setItem(`${key}.${character.id}`, outfit.value);
+        saveStyle(outfit.value);
         await apply();
         note.textContent = `已套用：${outfits.get(outfit.value)}。`;
       } catch {
@@ -82,3 +86,46 @@ export const Wardrobe = {
     };
   },
 };
+
+function openAlbum(collection) {
+  const dialog = document.createElement('dialog');
+  dialog.id = 'album';
+  dialog.onclose = () => dialog.remove();
+  dialog.onkeydown = event => event.stopPropagation();
+  function render() {
+    const data = collection();
+    dialog.innerHTML = '<header>收藏圖鑑<button>返回試衣間</button></header><section></section>';
+    dialog.querySelector('button').onclick = () => dialog.close();
+    const content = dialog.querySelector('section');
+    const evolve = document.createElement('button');
+    evolve.textContent = data.evolved ? '已獲得愛麗莎' : '進化愛麗莎 ・ 愛麗絲親密度 ' + (data.intimacy ?? 0) + ' / 910';
+    evolve.disabled = data.evolved || !(data.intimacy >= 910);
+    evolve.onclick = () => {
+      if (data.evolve() && collection().evolved) render();
+      else evolve.textContent = '進化失敗，請檢查親密度或存檔';
+    };
+    content.append(evolve, document.createElement('p'));
+    content.lastChild.textContent = '保留愛麗絲，愛麗莎初始親密度 250。忠誠時護甲 +2、減傷 2%、技能與肉類治療 +6%。';
+    for (const [title, list] of [['寵物', data.pets], ['節慶頭飾', data.hats]]) {
+      const owned = x => x.owned ?? (x.value != null);
+      const heading = document.createElement('h3');
+      heading.textContent = title + '　' + list.filter(owned).length + ' / ' + list.length;
+      const grid = document.createElement('div');
+      for (const item of list) {
+        const tile = document.createElement('span');
+        if (!owned(item)) tile.className = 'locked';
+        tile.textContent = (owned(item) ? '✓ ' : '◇ ') + item.name + (item.value == null ? '' : ' ' + item.value);
+        if (item.image) {
+          const image = new Image();
+          image.src = item.image;
+          tile.prepend(image);
+        }
+        grid.append(tile);
+      }
+      content.append(heading, grid);
+    }
+  }
+  render();
+  document.body.append(dialog);
+  dialog.showModal();
+}
