@@ -1,3 +1,5 @@
+import {installTouchLayout} from './touch-layout.mjs';
+import {openJournal} from './journal.mjs';
 import {openGrowth} from './ascension.mjs';
 import {resolveSet} from './field-tools.mjs';
 import { QUALITIES, equipmentPlan, saleCandidates, shouldFilterGear, makeBackup, validateBackup, restoreBackup, isLocalDeveloper } from './quality-of-life-core.mjs';
@@ -261,8 +263,10 @@ export const TedQol = {
     const compact=button('',()=>{prefs.compact=!prefs.compact;persist();render();});
     function render(){filter.textContent=`裝備：${prefs.minimum ? QUALITIES[prefs.minimum]+'以上':'全部'}`; filter.title='僅篩選一般裝備；保留卡片、寵物蛋與劇情物品。';compact.textContent=`精簡掉落：${prefs.compact?'開':'關'}`;compact.setAttribute('aria-pressed',String(prefs.compact));}
     controls.append(filter,compact);render();
+    installTouchLayout();
     if (isLocalDeveloper(location.hostname)) import('./dev-autoplay.mjs').then(m=>{developer=m.createAutoplay(api,controls,message);}).catch(e=>message('本機掛機工具載入失敗：'+e.message,true));
   },
+  journal(id,tab){openJournal(api,id,modal,tab)},
   character(id,refresh){
     if(!api?.offline())return;
     const sync=()=>{refresh();mountSetSummary(api,id,modal);mountStatAllocator(api,id,modal,message,sync);};
@@ -270,6 +274,13 @@ export const TedQol = {
     if(!bar){bar=el('div');bar.id='ted-gear-tools';$('cp-tab-equip')?.prepend(bar)}
     mountButton(bar,'ted-loadouts','配置／上鎖',()=>loadouts(id,sync));
     mountButton(bar,'ted-equip','一鍵穿裝',()=>previewEquipment(id,sync));
+    mountButton(bar,'ted-build-planner','智慧配裝／流派',()=>{
+      ready();
+      import('./build-planner.mjs').then(({openPlanner})=>{
+        ready();openPlanner(api,id,modal,sync,ready)
+      }).catch(error=>message('無法開啟流派：'+error.message,true));
+    });
+    mountButton(bar,'ted-journal','魔物圖鑑／戰報',()=>openJournal(api,id,modal));
     mountButton(bar,'ted-growth','角色養成',()=>openGrowth(api,id,modal,sync,ready));
     mountSetSummary(api,id,modal);
     mountStatAllocator(api,id,modal,message,sync);

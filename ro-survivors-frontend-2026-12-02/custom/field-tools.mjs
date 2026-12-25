@@ -1,3 +1,4 @@
+import {drawDamage} from './journal.mjs';
 // Loadouts are validated on a draft before a single equipment write.
 export function resolveSet(hero, set, api) {
   const draft = {...hero, equipped:{}};
@@ -19,12 +20,34 @@ export function splitLoot(game, enabled, eligible) {
   return kept;
 }
 
-export function sampleFrame(game, ms, mode) {
-  if (mode !== 'auto') return game.liteFx = mode === 'eco';
-  if (!(ms > 0 && ms < 250)) return game.liteFx;
-  game.frameCost = (game.frameCost ?? 17) * .94 + ms * .06;
-  if (game.frameCost > 29) game.liteFx = true;
-  if (game.frameCost < 22) game.liteFx = false;
+// Only scale the 3D surface. The HUD, target indicators and hit tests use CSS pixels.
+export function sampleFrame(game, ms, mode, fpsCap=0) {
+  const target = fpsCap > 0 ? Math.max(1000/fpsCap, 1000/60) : 1000/60;
+  if (game.frameMode !== mode || target !== game.frameTarget) {
+    game.frameMode=mode;
+    game.frameTarget=target;
+    game.frameCost=target;
+    game.slowMs=game.fastMs=0;
+    game.liteFx=mode==='eco';
+    game.qualityStep=0;
+  }
+  if (mode==='auto' && ms>0 && ms<250) {
+    game.frameCost = game.frameCost*.94 + ms*.06;
+    const slow = game.frameCost > Math.max(29,target*1.25);
+    const fast = game.frameCost < Math.max(22,target*1.07);
+    if(slow) game.liteFx=true;
+    if(fast && !game.qualityStep) game.liteFx=false;
+    game.slowMs=slow ? game.slowMs+ms : 0;
+    game.fastMs=fast ? game.fastMs+ms : 0;
+    // Require sustained overload and a longer recovery to avoid thrashing.
+    if(game.slowMs>=1800 || game.fastMs>=6000){
+      game.qualityStep=Math.max(0,Math.min(2,game.qualityStep+(slow?1:-1)));
+      game.slowMs=game.fastMs=0;
+    }
+  }
+  const scale=[1,.84,.70][game.qualityStep];
+  if (game.world3d?.setRenderScale && (game.world3d.renderScale??1)!==scale)
+    game.world3d.setRenderScale(scale);
   return game.liteFx;
 }
 
@@ -48,6 +71,8 @@ export function flushHits(game, now) {
 
 export function recordHit(game, source, amount) {
   const name = source || '持續傷害或場地效果';
+  const incoming=game.incoming??=Object.create(null);
+  incoming[name]=(Number(incoming[name])||0)+amount;
   const hits = game.recentHits ??= [];
   hits.push({name,amount,at:game.time});
   if (hits.length > 5) hits.shift();
@@ -55,7 +80,7 @@ export function recordHit(game, source, amount) {
   if (game.hp <= 0) game.lastFatal = hits.at(-1);
 }
 
-export function battleReport(game, win, parent) {
+export function battleReport(game, win, parent, openHistory) {
   const box = document.createElement('details');
   const title = document.createElement('summary');
   const fmt = n => Math.round(n).toLocaleString('zh-TW');
@@ -70,5 +95,14 @@ export function battleReport(game, win, parent) {
   for (const hit of (game.recentHits ?? []).slice().reverse()) line(hit.at.toFixed(1)+' 秒 · '+hit.name+' −'+fmt(hit.amount));
   if (game.recycled) title.textContent += ' · 分解 '+game.recycled+' 件，取得初階精煉礦 ×'+game.recycled;
   box.className = 'ted-battle-report';
+  if(game.reportRow){
+    drawDamage(box,game.reportRow);
+    if(game.reportUnsaved)line('裝置空間不足，本場戰報未儲存。');
+    if(openHistory){
+      const history=document.createElement('button');
+      history.className='ro-btn small';history.textContent='歷史戰報與比較';
+      history.onclick=openHistory;box.append(history);
+    }
+  }
   parent.prepend(box);
 }

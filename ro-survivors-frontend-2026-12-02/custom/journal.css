@@ -1,0 +1,24 @@
+dialog.ted-journal{width:min(680px,96vw);max-height:92dvh;padding:14px;overscroll-behavior:contain;overflow:auto}
+.ted-journal nav,.journal-filters,.journal-pager,.journal-mob{display:flex;align-items:center;gap:8px}
+.ted-journal nav{margin:0 0 10px}
+.ted-journal .ro-btn.small,.ted-journal input,.ted-journal select{min-height:36px;min-width:0;font-size:14px}
+.ted-journal input,.ted-journal select{background:white;border:1px solid #b4c4df;color:#23426f;border-radius:8px;padding:6px;max-width:100%;box-sizing:border-box}
+.journal-filters input{flex:1}
+.journal-page>select{display:block;width:100%;margin:8px 0}
+.journal-page small{display:block;color:#405a80;margin:6px 0}
+.ted-journal .ro-btn[aria-pressed=true]{background:#2f67a5;border-color:#215385;color:white;text-shadow:none}
+.journal-grid{display:grid;grid-template-columns:minmax(125px,32%) minmax(0,1fr);gap:10px}
+.journal-list,.journal-info{max-height:46dvh;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;touch-action:pan-y}
+.journal-list>.ro-btn.small{width:100%;white-space:normal;text-align:left;margin-bottom:4px;padding:5px 8px}
+.journal-pager{position:sticky;top:0;background:#f5f7ff;padding:0 0 6px;justify-content:space-between;font-variant-numeric:tabular-nums;gap:2px}
+.journal-pager .ro-btn.small{width:34px;padding:4px;font-size:20px}
+.journal-info{padding:12px;background:white;border:1px solid #ccdafa;border-radius:10px;box-sizing:border-box}
+.journal-info strong{font-size:16px;color:#1c4f86}
+.journal-info p{margin:4px 0 12px}
+.journal-mob img{max-width:36%;height:68px;object-fit:contain;image-rendering:pixelated}
+.journal-skill{display:grid;grid-template-columns:1fr auto;gap:4px 8px;margin-top:8px;font-size:13px}
+.journal-skill progress{grid-column:1/-1;width:100%;height:8px;accent-color:#347dbc}
+.journal-fatal{color:#a52a36;font-weight:700}
+.journal-delta{background:#eff5ff;padding:6px;color:#214668}
+@media(max-height:520px){.ted-journal h1{display:none}.journal-list,.journal-info{max-height:52dvh}.ted-journal nav{padding-right:62px}.ted-journal .ted-actions{position:absolute;top:14px;right:14px;margin:0}}
+@media(max-width:490px){dialog.ted-journal{padding:10px}.journal-info{padding:8px}.journal-grid{gap:6px}.journal-mob{flex-wrap:wrap}.journal-mob img{max-width:85px}.journal-skill{grid-template-columns:auto}}

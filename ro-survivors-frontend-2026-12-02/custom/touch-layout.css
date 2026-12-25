@@ -1,0 +1,168 @@
+/* Read these insets for both the preview and the game's fixed touch surface.
+   Absolute children keep their native coordinates until a layout is saved. */
+#touch-ui, #ted-touch-editor {
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+           max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+}
+#touch-ui .tc-pause.ted-touch-position,
+#hud #battle-controls.ted-touch-position,
+#hud #minimap.ted-touch-position {
+  inset: var(--tl-y) auto auto var(--tl-x);
+  zoom: 1;
+  transform-origin: top left;
+  transform: scale(var(--tl-scale));
+  opacity: var(--tl-opacity);
+}
+body.cutscene #hud .ted-touch-position { --tl-opacity: 0 !important }
+#touch-ui .joy-base {
+  transform: translate(-50%, -50%) scale(var(--tl-stick, 1));
+}
+#hud.ted-touch-folded :is(#minimap, .ted-run-controls),
+#timer-box .ted-touch-toggle[hidden] { display: none }
+#timer-box .ted-touch-toggle {
+  margin: 0;
+  min-height: 36px;
+  padding: 4px 8px;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+#opt-body #ted-touch-layout {
+  flex: none;
+  min-height: 44px;
+  margin: 4px 0 8px;
+  font-size: 14px;
+}
+
+#ted-touch-editor {
+  background: #172c50;
+  color: #f6f8fd;
+  width: 100%;
+  height: 100dvh;
+  max-width: 100%;
+  max-height: 100dvh;
+  margin: auto;
+  border: 0;
+  font: 700 14px/1.4 Nunito, "Microsoft JhengHei", "PingFang TC", sans-serif;
+  overscroll-behavior: contain;
+}
+#ted-touch-editor[open] { display: flex; flex-direction: column; gap: 8px }
+#ted-touch-editor :is(header, .tl-row) { display: flex; align-items: center; gap: 8px }
+#tl-title { font-size: 18px }
+#tl-direction { color: #c8d9ff; margin-right: auto }
+#ted-touch-editor :is(.ro-btn, select) {
+  min-height: 40px;
+  margin: 0;
+  padding: 5px 12px;
+  touch-action: manipulation;
+}
+#ted-touch-editor :focus-visible { outline: 3px solid #d88a11; outline-offset: 2px }
+#ted-touch-editor .tl-workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 10px;
+}
+#ted-touch-editor .tl-frame {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #0b1b33;
+  border: 1px solid #6b7ba8;
+  border-radius: 9px;
+}
+#ted-touch-editor .tl-stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  background:
+    linear-gradient(#ffffff13 1px, transparent 1px) center / 40px 40px,
+    linear-gradient(90deg, #ffffff13 1px, transparent 1px) center / 40px 40px,
+    linear-gradient(#0c214955, #0c214988),
+    url("../assets/stages/prontera.jpg") center / cover #385478;
+  box-shadow: inset 0 0 0 2px #c2d7ff99;
+  touch-action: none;
+  cursor: crosshair;
+}
+#ted-touch-editor [data-control] {
+  position: absolute;
+  padding: 0;
+  border: 1px solid #7892c0;
+  background: #eff4ff;
+  color: #24418e;
+  font: inherit;
+  font-weight: 900;
+  line-height: 2;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px #07142c99;
+  cursor: grab;
+  touch-action: none;
+}
+#ted-touch-editor [data-control="map"] {
+  color: #fff;
+  text-shadow: 0 1px 3px #07142c;
+  background: repeating-radial-gradient(circle, #a0cbb544 0 2px, transparent 2px 20px), #254969;
+}
+#ted-touch-editor [data-control="pause"],
+#ted-touch-editor [data-control="stick"] { border-radius: 50% }
+#ted-touch-editor [data-control="stick"] {
+  background: #ffffff33;
+  border: 2px solid #ffffffaa;
+  cursor: pointer;
+}
+#ted-touch-editor [data-control="stick"] span {
+  display: block;
+  margin: auto;
+  width: 44%;
+  height: 44%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, white, #c9d6f6 55%, #8ea6dc);
+  border: 2px solid #6f8fd8;
+}
+#ted-touch-editor [data-control][aria-pressed="true"] {
+  outline: 4px solid #ffda72;
+  outline-offset: 1px;
+  z-index: 1;
+}
+#ted-touch-editor section {
+  flex: 0 1 305px;
+  min-width: 245px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  color: #24304f;
+  background: #f6f8fd;
+  padding: 10px 12px;
+  border-radius: 9px;
+}
+#ted-touch-editor select {
+  flex: 1;
+  color: #24418e;
+  border: 1px solid #829bd1;
+  border-radius: 8px;
+  background: white;
+  font: inherit;
+  font-size: 16px;
+}
+#tl-tools label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+}
+#tl-tools input { margin: 0; accent-color: #3a5bb4 }
+#tl-tools input[type="range"] { flex: 1; min-width: 40px; height: 36px; touch-action: none }
+#tl-tools input[type="checkbox"] { width: 20px; height: 20px }
+#tl-tools output { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums }
+#tl-tools .tl-row { justify-content: space-between; margin-top: 6px }
+#tl-hint, #tl-tools small { font-size: 12px; color: #465b87; margin: 6px 0 0 }
+#ted-touch-editor [role="status"]:not(:empty) { margin-top: 8px; color: #854117 }
+@media (orientation: portrait) {
+  #ted-touch-editor .tl-workspace { flex-direction: column }
+  #ted-touch-editor section { flex: none; max-height: 52dvh }
+}
+@media (orientation: landscape) {
+  #ted-touch-editor .tl-workspace:has(#tl-tools[hidden]) { flex-direction: column }
+  #ted-touch-editor section:has(#tl-tools[hidden]) { flex: none; padding: 5px 10px }
+}

@@ -57,14 +57,25 @@ export function loadCloudSession(storage) {
     const raw = storage?.getItem?.(CLOUD_SESSION_KEY);
     if (!raw) return null;
     const s = JSON.parse(raw);
-    if (!s || typeof s.accessToken !== 'string' || typeof s.userId !== 'string') return null;
+    if (!s || typeof s.accessToken !== 'string' || !s.accessToken || typeof s.userId !== 'string' || !s.userId ||
+        !Number.isSafeInteger(s.revision ?? 0) || (s.revision ?? 0) < 0) return null;
     return s;
   } catch {
     return null;
   }
 }
 
+// Online features also refresh tokens. A late refresh must never resurrect a
+// signed-out account or revert a revision / queued write saved in the meantime.
+const refreshSource = new WeakMap();
 export function saveCloudSession(storage, session) {
+  const source = refreshSource.get(session);
+  if (source) {
+    const current = loadCloudSession(storage);
+    if (!current || current.userId !== source.userId || current.accessToken !== source.accessToken ||
+        current.loginId !== source.loginId) throw Error('登入狀態已變動，請重新整理。');
+    session = { ...current, accessToken: session.accessToken, refreshToken: session.refreshToken, expiresAt: session.expiresAt };
+  }
   if (!session) storage.removeItem(CLOUD_SESSION_KEY);
   else storage.setItem(CLOUD_SESSION_KEY, JSON.stringify(session));
 }
@@ -128,8 +139,10 @@ async function parseError(res) {
 
 function toSession(authData, fallbackDisplay = '') {
   const user = authData?.user ?? {};
+  if (!user.id || !authData?.access_token) throw Error('登入資料不完整，請重新登入。');
   const expiresIn = Number(authData?.expires_in) || 3600;
   return {
+    loginId: globalThis.crypto?.randomUUID?.() ?? String(Date.now()),
     accessToken: authData.access_token,
     refreshToken: authData.refresh_token,
     expiresAt: Date.now() + expiresIn * 1000,
@@ -141,7 +154,7 @@ function toSession(authData, fallbackDisplay = '') {
   };
 }
 
-export function createCloudClient(config, fetchImpl = globalThis.fetch.bind(globalThis)) {
+export function createCloudClient(config, fetchImpl = globalThis.fetch.bind(globalThis), beforeSaveRequest = null) {
   if (!config?.configured) {
     throw new Error('尚未設定 Supabase 連線資訊（supabaseUrl 與 supabaseAnonKey）。');
   }
@@ -158,7 +171,7 @@ export function createCloudClient(config, fetchImpl = globalThis.fetch.bind(glob
 
   async function safeFetch(url, opts) {
     try {
-      return await fetchImpl(url, opts);
+      return await fetchImpl(url, { ...opts, signal: globalThis.AbortSignal?.timeout?.(20000) });
     } catch (err) {
       throw new Error(`無法連線到 Supabase（${err?.message || '網路或快取被阻擋'}）。請確認 Project URL 正確，並重新整理網頁套用最新版快取。`);
     }
@@ -217,9 +230,10 @@ export function createCloudClient(config, fetchImpl = globalThis.fetch.bind(glob
     if (!res.ok) throw new Error('登入已過期，請重新登入。');
     const data = await res.json();
     const next = toSession(data, session.displayName);
-    next.revision = session.revision ?? 0;
-    next.lastSyncedAt = session.lastSyncedAt ?? null;
-    return next;
+    if (next.userId !== session.userId) throw Error('登入帳號不符，請重新登入。');
+    const fresh = { ...session, accessToken: next.accessToken, refreshToken: next.refreshToken, expiresAt: next.expiresAt };
+    refreshSource.set(fresh, session);
+    return fresh;
   }
 
   async function ensureFreshSession(session) {
@@ -238,75 +252,52 @@ export function createCloudClient(config, fetchImpl = globalThis.fetch.bind(glob
     } catch {}
   }
 
-  async function fetchSave(session) {
-    const fresh = await ensureFreshSession(session);
-    const url = `${base}/rest/v1/${encodeURIComponent(table)}?user_id=eq.${encodeURIComponent(fresh.userId)}&select=user_id,username,revision,payload,updated_at`;
-    const res = await safeFetch(url, {
-      method: 'GET',
-      headers: authHeaders(fresh.accessToken),
-    });
-    if (!res.ok) throw new Error(`讀取雲端存檔失敗：${await parseError(res)}`);
-    const rows = await res.json();
-    const row = Array.isArray(rows) ? rows[0] ?? null : null;
-    if (row?.payload) {
-      validateBackup(JSON.stringify(row.payload));
+  function checkedRow(rows, userId) {
+    if (!Array.isArray(rows) || rows.length > 1) throw Error('雲端存檔回應格式不正確。');
+    if (!rows.length) return null;
+    const row = rows[0];
+    if (row?.user_id !== userId || !Number.isSafeInteger(row.revision) || row.revision < 1 || !row.payload) {
+      throw Error('雲端帳號或存檔版本不符。');
     }
-    return { session: fresh, row };
+    validateBackup(JSON.stringify(row.payload));
+    return row;
   }
 
-  async function pushSave(session, payload, { expectedRevision = null, force = false, insertOnly = false } = {}) {
-    validateBackup(JSON.stringify(payload));
+  async function fetchSave(session) {
     const fresh = await ensureFreshSession(session);
-    const nextRev = Math.max(1, (expectedRevision ?? fresh.revision ?? 0) + 1);
+    beforeSaveRequest?.(session, fresh);
+    const url = `${base}/rest/v1/${encodeURIComponent(table)}?user_id=eq.${encodeURIComponent(fresh.userId)}&select=user_id,username,revision,payload,updated_at`;
+    const res = await safeFetch(url, { method: 'GET', headers: authHeaders(fresh.accessToken) });
+    if (!res.ok) throw new Error(`讀取雲端存檔失敗：${await parseError(res)}`);
+    return { session: fresh, row: checkedRow(await res.json(), fresh.userId) };
+  }
 
-    if (force || !expectedRevision) {
-      // Initial insert or explicit force overwrite via upsert
-      const url = `${base}/rest/v1/${encodeURIComponent(table)}?on_conflict=user_id`;
-      const res = await safeFetch(url, {
-        method: 'POST',
-        headers: {
-          ...authHeaders(fresh.accessToken),
-          Prefer: insertOnly ? 'return=representation' : 'resolution=merge-duplicates,return=representation',
-        },
-        body: JSON.stringify({
-          user_id: fresh.userId,
-          username: fresh.displayName,
-          revision: nextRev,
-          payload,
-        }),
-      });
-      if (!res.ok) throw new Error(`上傳雲端存檔失敗：${await parseError(res)}`);
-      const rows = await res.json();
-      const saved = rows[0] ?? { revision: nextRev, updated_at: new Date().toISOString() };
-      return {
-        conflict: false,
-        session: { ...fresh, revision: saved.revision, lastSyncedAt: saved.updated_at },
-        row: saved,
-      };
-    }
-
-    // Optimistic concurrency update: only succeeds if cloud revision still equals expectedRevision!
-    const url = `${base}/rest/v1/${encodeURIComponent(table)}?user_id=eq.${encodeURIComponent(fresh.userId)}&revision=eq.${expectedRevision}`;
-    const res = await safeFetch(url, {
-      method: 'PATCH',
-      headers: {
-        ...authHeaders(fresh.accessToken),
-        Prefer: 'return=representation',
-      },
-      body: JSON.stringify({
-        username: fresh.displayName,
-        revision: nextRev,
-        payload,
-      }),
+  async function pushSave(session, payload, { expectedRevision = session.revision } = {}) {
+    validateBackup(JSON.stringify(payload));
+    const revision = expectedRevision ?? 0;
+    if (!Number.isSafeInteger(revision) || revision < 0) throw Error('存檔版本無效。');
+    const fresh = await ensureFreshSession(session);
+    beforeSaveRequest?.(session, fresh);
+    // Never upsert. Even a confirmed overwrite is conditional on the reviewed revision.
+    const path = `${base}/rest/v1/${encodeURIComponent(table)}`;
+    const filter = `?user_id=eq.${encodeURIComponent(fresh.userId)}&revision=eq.${revision}`;
+    const data = { username: fresh.displayName, revision: revision + 1, payload };
+    if (!revision) data.user_id = fresh.userId;
+    const res = await safeFetch(revision ? path + filter : path, {
+      method: revision ? 'PATCH' : 'POST',
+      headers: { ...authHeaders(fresh.accessToken), Prefer: 'return=representation' },
+      body: JSON.stringify(data),
     });
-    if (!res.ok) throw new Error(`同步雲端存檔失敗：${await parseError(res)}`);
-    const rows = await res.json();
-    if (!Array.isArray(rows) || !rows.length) {
-      // Another device updated the cloud save first!
+    const collision = !revision && res.status === 409;
+    if (!res.ok && !collision) throw new Error(`同步雲端存檔失敗：${await parseError(res)}`);
+    const saved = collision ? null : checkedRow(await res.json(), fresh.userId);
+    if (!saved) {
       const latest = await fetchSave(fresh);
-      return { conflict: true, session: latest.session, row: latest.row };
+      return { conflict: true, ...latest };
     }
-    const saved = rows[0];
+    if (saved.revision !== revision + 1 || !sameSave(saved.payload, payload)) {
+      throw Error('雲端回傳的存檔與上傳內容不符。');
+    }
     return {
       conflict: false,
       session: { ...fresh, revision: saved.revision, lastSyncedAt: saved.updated_at },
@@ -332,10 +323,22 @@ export function createCloudClient(config, fetchImpl = globalThis.fetch.bind(glob
   };
 }
 
+// Backup timestamps and Postgres JSONB key ordering do not identify progress.
+export function sameSave(a, b) {
+  if (!a?.entries || !b?.entries) return false;
+  const keys = Object.keys(a.entries);
+  return keys.length === Object.keys(b.entries).length && keys.every(k => a.entries[k] === b.entries[k]);
+}
+
 export function describeImport(payload) {
-  const { names } = summarizeSavePayload(payload);
-  const account = JSON.parse(payload.entries['ro-survivors.account.v1'] ?? '{}');
-  return `${names.join('、') || '無角色'} · 裝備 ${account.inventory?.length ?? 0} · 卡普拉 ${account.kafra ?? 0}`;
+  const { names, chars } = summarizeSavePayload(payload);
+  let account;
+  try { account = JSON.parse(payload.entries['ro-survivors.account.v1'] ?? '{}') ?? {}; }
+  catch { return '帳戶資料無法讀取，請先匯出備份。'; }
+  const wins = chars.reduce((sum, ch) => sum + (Number(ch.record?.wins) || 0), 0);
+  const tower = account.trialTower?.best ?? 0;
+  const trials = Object.keys(account.advancedTrials ?? {}).length;
+  return `${names.length} 位角色（${names.join('、') || '無角色'}） · 勝利 ${wins} 次 · 已解鎖第 ${account.ngUnlocked ?? 1} 周目 · 試煉塔 ${tower} 層 · 特殊試煉 ${trials} 項 · 卡塵 ${account.cardDust ?? 0} · 裝備 ${account.inventory?.length ?? 0} · 卡普拉 ${account.kafra ?? 0}`;
 }
 
 const recoveryKey = id => 'ro-survivors-ted.recovery.v1.' + id;
@@ -352,12 +355,21 @@ export function protectImport(storage, id, ...payloads) {
   for (const point of [...payloads.map(payload => ({time: Date.now(), payload})), ...previous]) {
     if (records.length === 2) break;
     validateBackup(JSON.stringify(point.payload));
-    const entries = JSON.stringify(point.payload.entries);
-    if (!records.some(item => JSON.stringify(item.payload.entries) === entries)) records.push(point);
+    if (!records.some(item => sameSave(item.payload, point.payload))) records.push(point);
   }
   try {
     storage.setItem(recoveryKey(id), JSON.stringify(records));
   } catch {
-    throw Error('本機空間不足，無法建立還原點，已取消匯入。');
+    throw Error('本機空間不足，無法建立還原點，已取消覆蓋。');
   }
+}
+
+// Keep the previous known-good cloud save, without rotating out both manual
+// restore points during a burst of equipment changes.
+export function autoRecovery(storage, id, payload, now = Date.now()) {
+  if (!id || !payload) return false;
+  const points = recoveryPoints(storage, id);
+  if (points.some(p => sameSave(p.payload, payload)) || (points.length && now - points[0].time < 15 * 60_000)) return false;
+  protectImport(storage, id, payload);
+  return true;
 }

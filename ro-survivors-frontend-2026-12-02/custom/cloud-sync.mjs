@@ -2,7 +2,7 @@
 import { isLocalDeveloper, isSaveKey, makeBackup, validateBackup, restoreBackup } from './quality-of-life-core.mjs';
 import { CLOUD_CONFIG } from './cloud-config.mjs';
 import {
-  describeImport, recoveryPoints, protectImport,
+  describeImport, recoveryPoints, protectImport, autoRecovery, sameSave, CLOUD_SESSION_KEY,
   CLOUD_OVERRIDE_KEY,
   resolveCloudConfig,
   loadCloudSession,
@@ -45,12 +45,20 @@ function fmtTime(iso) {
 
 export function initCloudSync(api, modal, notify) {
   let session = loadCloudSession(localStorage);
-  let status = session ? 'synced' : 'guest'; // guest | synced | dirty | syncing | conflict | offline | stale
-  let conflictRow = null;
-  let dirtyTimer = null;
+  let status = session ? 'syncing' : 'guest';
+  let conflictRow;
+  let lastCloud = null;
+  let unconfirmed = null;
+  let needsCheck = !!session;
+  let dirtyTimer;
+  let dirtySince;
+  let failures = 0;
   let syncing = false;
   let mutating = false;
   let suppressWatch = false;
+  let pending = !!session?.pendingSync;
+  let queueWarning = false;
+  let refreshPanel;
   const badges = [];
 
   const allowLocalSetup = isLocalDeveloper(location.hostname);
@@ -59,8 +67,30 @@ export function initCloudSync(api, modal, notify) {
     return resolveCloudConfig(CLOUD_CONFIG, allowLocalSetup ? localStorage : null);
   }
 
+  function current() {
+    const stored = loadCloudSession(localStorage);
+    if (!session || !stored || stored.userId !== session.userId || stored.loginId !== session.loginId ||
+        stored.revision !== session.revision || stored.needsChoice !== session.needsChoice ||
+        (!session.loginId && stored.accessToken !== session.accessToken)) return false;
+    // A social feature may already have rotated this login's token.
+    if (stored.accessToken !== session.accessToken) session = stored;
+    return true;
+  }
+
+  function persist(patch) {
+    if (!current()) throw Error('帳號或存檔版本已變動，請重新整理。');
+    const next = { ...session, ...patch };
+    saveCloudSession(localStorage, next);
+    session = next;
+  }
+
   function getClient() {
-    return createCloudClient(getConfig());
+    return createCloudClient(getConfig(), undefined, (original, fresh) => {
+      if (!current() || session.accessToken !== original.accessToken || session.userId !== fresh.userId ||
+          session.revision !== original.revision) throw Error('登入狀態已變動，請重新整理。');
+      // Persist a rotated refresh token even when the following save request fails.
+      if (fresh !== original) persist({ accessToken: fresh.accessToken, refreshToken: fresh.refreshToken, expiresAt: fresh.expiresAt });
+    });
   }
 
   function badgeText() {
@@ -69,8 +99,9 @@ export function initCloudSync(api, modal, notify) {
     if (status === 'syncing') return `☁️ ${name} · 同步中…`;
     if (status === 'dirty') return `☁️ ${name} · 待同步`;
     if (status === 'conflict') return `⚠️ ${name} · 同步衝突`;
-    if (status === 'stale') return `☁️ ${name} · 有雲端新版`;
-    if (status === 'offline') return `☁️ ${name} · 離線`;
+    if (status === 'changed') return '⚠️ 帳號或版本已變動，請重新整理';
+    if (status === 'retry') return `☁️ ${name} · 等待重試`;
+    if (status === 'offline') return `☁️ ${name} · 離線${pending ? '待同步' : ''}`;
     return `☁️ ${name} · 已同步`;
   }
 
@@ -78,7 +109,7 @@ export function initCloudSync(api, modal, notify) {
     const text = badgeText();
     for (const b of badges) {
       b.textContent = text;
-      b.classList.toggle('ted-cloud-warn', status === 'conflict' || status === 'stale');
+      b.classList.toggle('ted-cloud-warn', ['conflict', 'changed', 'retry', 'offline'].includes(status));
       b.classList.toggle('ted-cloud-ok', !!session && status === 'synced');
     }
   }
@@ -96,51 +127,142 @@ export function initCloudSync(api, modal, notify) {
     updateBadges();
   }
 
-  async function pushNow({ force = false, silent = false, transaction = false } = {}) {
-    if (!session || syncing || (mutating && !transaction)) return false;
-    const cfg = getConfig();
-    if (!cfg.configured) return false;
-    if (!hasLocalCharacters(localStorage) && !force) return false;
-
-    syncing = true;
-    status = 'syncing';
+  function show(state) {
+    status = state;
     updateBadges();
+    if (session) refreshPanel?.();
+  }
+
+  function stopIfChanged() {
+    if (current()) return false;
+    clearTimeout(dirtyTimer);
+    show('changed');
+    return true;
+  }
+
+  // One durable queue entry per active login. The game keys already contain
+  // the latest payload, so the session only needs a marker and its base revision.
+  function markPending() {
+    pending = true;
+    if (session.pendingSync) return;
     try {
-      const client = createCloudClient(cfg);
+      persist({ pendingSync: true });
+      queueWarning = false;
+    } catch {
+      if (!queueWarning) notify('無法保存待同步標記，請在離開前手動同步。', true);
+      queueWarning = true;
+    }
+  }
+
+  function schedule(delay = 1800) {
+    clearTimeout(dirtyTimer);
+    if (!session || syncing || mutating || stopIfChanged()) return;
+    if (session.needsChoice && !needsCheck) return show('conflict');
+    if (navigator.onLine === false) return show('offline');
+    if (!pending && !needsCheck) return show('synced');
+    show(failures ? 'retry' : 'dirty');
+    dirtyTimer = setTimeout(() => {
+      if (needsCheck) checkCloudOnBoot();
+      else pushNow({ silent: true });
+    }, delay);
+  }
+
+  function scheduleAutoSync() {
+    if (!session || suppressWatch || stopIfChanged()) return;
+    markPending();
+    // Keep the debounce bounded during continuous play. Local writes must
+    // neither postpone a backed-off retry nor force an earlier one.
+    if (failures) return;
+    const now = Date.now();
+    dirtySince ??= now;
+    schedule(Math.max(0, Math.min(1800, 10000 - (now - dirtySince))));
+  }
+
+  function conflict(row) {
+    conflictRow = row;
+    needsCheck = false;
+    failures = 0;
+    try { persist({ needsChoice: true }); }
+    catch {
+      // Never resume uploads just because storage could not record the conflict.
+      if (stopIfChanged()) return;
+      notify('無法保存衝突狀態，請先匯出本機存檔並重新整理。', true);
+      needsCheck = true;
+      failures = 1;
+      return;
+    }
+    show('conflict');
+    notify('本機與雲端存檔不同，已暫停自動同步。請到「雲端帳號」比較進度。', true);
+  }
+
+  function remember(payload) {
+    try { autoRecovery(localStorage, session.userId, payload); }
+    catch { notify('無法建立自動還原點，請檢查本機空間或匯出備份。', true); }
+  }
+
+  function accept(row, dirty = false) {
+    persist({ revision: row.revision, lastSyncedAt: row.updated_at, pendingSync: dirty, needsChoice: false });
+    lastCloud = row.payload;
+    unconfirmed = null;
+    conflictRow = undefined;
+    pending = dirty;
+    if (!dirty) dirtySince = undefined;
+    needsCheck = false;
+    failures = 0;
+    show(dirty ? 'dirty' : 'synced');
+  }
+
+  function resume() {
+    if (!session || syncing || mutating || stopIfChanged()) return;
+    if (needsCheck || pending || session.needsChoice) {
+      schedule(failures ? Math.min(60000, 2000 * 2 ** Math.min(failures - 1, 5)) : 1800);
+    } else show('synced');
+  }
+
+  async function pushNow({ silent = false, transaction = false } = {}) {
+    if (!session || syncing || (mutating && !transaction) || stopIfChanged() || session.needsChoice || conflictRow !== undefined) return false;
+    if (!hasLocalCharacters(localStorage)) {
+      failures = 0;
+      if (pending) show('dirty');
+      if (!silent) notify('本機沒有角色，已暫停上傳。', true);
+      return false;
+    }
+    markPending();
+    clearTimeout(dirtyTimer);
+    if (navigator.onLine === false) { show('offline'); return false; }
+    syncing = true;
+    dirtySince = undefined;
+    show('syncing');
+    const previousAttempt = unconfirmed;
+    try {
       const payload = makeBackup(localStorage);
-      const expectedRevision = force ? null : (session.revision || null);
-      const res = await client.pushSave(session, payload, { expectedRevision, force });
-      session = res.session;
-      saveCloudSession(localStorage, session);
-      if (res.conflict) {
-        conflictRow = res.row;
-        status = 'conflict';
-        updateBadges();
-        notify('偵測到其他裝置有較新的雲端存檔，請點「雲端帳號」選擇載入或覆蓋。', true);
+      const base = session.revision ?? 0;
+      if (lastCloud && !sameSave(lastCloud, payload)) remember(lastCloud);
+      unconfirmed = payload;
+      const res = await getClient().pushSave(session, payload, { expectedRevision: base });
+      if (stopIfChanged()) return false;
+      // A lost response can leave our exact upload on the server already.
+      if (res.conflict && !(res.row?.revision > base && sameSave(res.row.payload, payload)) &&
+          !(res.row?.revision === base + 1 && sameSave(res.row.payload, previousAttempt))) {
+        conflict(res.row);
         return false;
       }
-      conflictRow = null;
-      status = 'synced';
-      updateBadges();
+      const dirty = !sameSave(res.row.payload, makeBackup(localStorage));
+      if (!lastCloud) remember(res.row.payload);
+      accept(res.row, dirty);
+      if (dirty) return false;
       window.dispatchEvent(new Event('ro-cloud-synced'));
       if (!silent) notify('雲端存檔已同步。');
       return true;
     } catch (err) {
-      status = 'offline';
-      updateBadges();
-      if (!silent) notify(`雲端同步失敗：${err.message}`, true);
+      if (stopIfChanged()) return false;
+      failures++;
+      if (!silent || failures === 1) notify(`雲端同步失敗，已保留本機進度，將自動重試。${err.message}`, true);
       return false;
     } finally {
       syncing = false;
+      resume();
     }
-  }
-
-  function scheduleAutoSync() {
-    if (!session || suppressWatch || status === 'conflict' || status === 'stale') return;
-    status = 'dirty';
-    updateBadges();
-    clearTimeout(dirtyTimer);
-    dirtyTimer = setTimeout(() => { pushNow({ silent: true }); }, 1800);
   }
 
   // Watch all writes to game save keys for seamless automatic cloud sync.
@@ -158,29 +280,35 @@ export function initCloudSync(api, modal, notify) {
     };
   }
   window.addEventListener('ro-save-replaced', () => scheduleAutoSync());
+  function flush() {
+    if (!session || syncing || mutating || stopIfChanged()) return;
+    if (needsCheck) checkCloudOnBoot();
+    else if (pending) pushNow({ silent: true });
+  }
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && status === 'dirty') {
+    if (document.hidden && status === 'dirty') flush();
+    else if (!document.hidden && status === 'offline') flush();
+  });
+  window.addEventListener('pagehide', () => { if (status === 'dirty') flush(); });
+  window.addEventListener('online', () => { if (pending || needsCheck) flush(); else resume(); });
+  window.addEventListener('offline', () => {
+    if (session && !syncing && !mutating && !session.needsChoice && !stopIfChanged()) {
       clearTimeout(dirtyTimer);
-      pushNow({ silent: true });
+      show('offline');
     }
   });
-  window.addEventListener('pagehide', () => {
-    if (status === 'dirty') {
-      clearTimeout(dirtyTimer);
-      pushNow({ silent: true });
-    }
+  window.addEventListener('storage', e => {
+    if (session && (e.key === CLOUD_SESSION_KEY || e.key === null)) stopIfChanged();
   });
 
-  function applyPayloadAndReload(payload, newRev, updatedAt, backupGuestFirst = true) {
+  function applyPayloadAndReload(payload, row) {
+    if (!current() || !api.canRestore()) throw Error('請確認帳號並回到首頁或角色選擇畫面。');
+    api.validateItems(payload);
     suppressWatch = true;
     clearTimeout(dirtyTimer);
     try {
-      if (backupGuestFirst) snapshotGuestSave(localStorage);
       restoreBackup(localStorage, payload);
-      if (session) {
-        session = { ...session, revision: newRev, lastSyncedAt: updatedAt };
-        saveCloudSession(localStorage, session);
-      }
+      accept(row);
       location.reload();
     } finally {
       suppressWatch = false;
@@ -188,26 +316,32 @@ export function initCloudSync(api, modal, notify) {
   }
 
   async function checkCloudOnBoot() {
-    if (!session) return;
-    const cfg = getConfig();
-    if (!cfg.configured) return;
+    if (!session || syncing || mutating || stopIfChanged()) return;
+    if (navigator.onLine === false) return show('offline');
+    clearTimeout(dirtyTimer);
+    syncing = true;
+    show('syncing');
     try {
-      const client = createCloudClient(cfg);
-      const { session: fresh, row } = await client.fetchSave(session);
-      session = { ...fresh, revision: session.revision ?? 0, lastSyncedAt: session.lastSyncedAt ?? null };
-      saveCloudSession(localStorage, session);
-      if (row && row.revision > (session.revision ?? 0)) {
-        conflictRow = row;
-        status = 'stale';
-        updateBadges();
-        notify('其他裝置有更新的雲端存檔！請點擊「☁️ 雲端帳號」載入最新進度。', true);
+      const { row } = await getClient().fetchSave(session);
+      if (stopIfChanged()) return;
+      needsCheck = false;
+      failures = 0;
+      const base = session.revision ?? 0;
+      if (row && row.revision >= base && sameSave(row.payload, makeBackup(localStorage))) {
+        accept(row);
+      } else if (session.needsChoice || (row?.revision ?? 0) !== base) {
+        conflict(row);
       } else {
-        status = 'synced';
-        updateBadges();
+        lastCloud = row?.payload ?? null;
       }
-    } catch {
-      status = 'offline';
-      updateBadges();
+    } catch (err) {
+      if (stopIfChanged()) return;
+      needsCheck = true;
+      failures++;
+      if (failures === 1) notify(`無法檢查雲端存檔，稍後將自動重試。${err.message}`, true);
+    } finally {
+      syncing = false;
+      resume();
     }
   }
 
@@ -215,8 +349,9 @@ export function initCloudSync(api, modal, notify) {
     const { dialog, body } = modal('雲端帳號與跨裝置同步');
     dialog.classList.add('ted-prog-dialog');
 
-    let mode = initialMode; // 'login' | 'register' | 'setup' | 'resolve'
-    let pendingResolution = null; // { cloudRow, localPayload }
+    let mode = initialMode; // 'login' | 'register' | 'setup'
+    refreshPanel = render;
+    dialog.addEventListener('close', () => { if (refreshPanel === render) refreshPanel = null; });
     const feedback = el('p', '', 'ted-prog-msg');
     feedback.setAttribute('role', 'status');
     const content = el('div');
@@ -283,152 +418,118 @@ export function initCloudSync(api, modal, notify) {
       container.append(box);
     }
 
-    async function importSave(payload, expected = session?.revision) {
-      if (!session || syncing || mutating || !api.canRestore()) {
-        setMsg('請回到首頁或角色選擇畫面，並等候同步完成。', true);
+    // Pull, file import, conflict resolution and rollback all use the same
+    // recheck, confirmation and recovery path. Never retry a destructive choice.
+    async function replaceSave(payload = null, expected = conflictRow?.revision ?? (conflictRow === null ? 0 : session?.revision)) {
+      if (!current() || syncing || mutating || !api.canRestore()) {
+        setMsg('請確認登入狀態、回到首頁或角色選擇畫面，並等候同步完成。', true);
         return;
       }
-      const id = session.userId;
       const local = makeBackup(localStorage);
-      const unchanged = () => session?.userId === id && loadCloudSession(localStorage)?.userId === id &&
-        api.canRestore() && JSON.stringify(makeBackup(localStorage).entries) === JSON.stringify(local.entries);
+      const unchanged = () => current() && api.canRestore() && sameSave(makeBackup(localStorage), local);
       mutating = true;
+      clearTimeout(dirtyTimer);
       try {
-        validateBackup(JSON.stringify(payload));
-        api.validateItems(payload);
+        setMsg('正在檢查雲端存檔…');
         const client = getClient();
-        const {session: fresh, row} = await client.fetchSave(session);
-        if (fresh !== session && unchanged()) {
-          session = fresh;
-          saveCloudSession(localStorage, fresh);
+        const { row } = await client.fetchSave(session);
+        if (!unchanged()) throw Error('帳號或本機存檔已變動，請重新操作。');
+        if ((row?.revision ?? 0) !== (expected ?? 0) || (conflictRow && !sameSave(conflictRow.payload, row?.payload))) {
+          conflict(row);
+          throw Error('雲端版本已變動，請重新比較進度。');
         }
-        if (!unchanged() || (row?.revision ?? 0) !== (expected ?? 0)) throw Error('存檔已變動，請重新載入後再試。');
-        const before = row?.payload ?? local;
-        if (!confirm(`帳號 ${session.displayName} · 匯入前會在此裝置保留最多兩份還原點。
-目前雲端：${row ? describeImport(before) : '無'}
-本機：${describeImport(local)}
-匯入後：${describeImport(payload)}
-確定覆蓋嗎？`)) return;
-        protectImport(localStorage, id, before, local);
+        const target = payload ?? row?.payload;
+        if (!target) throw Error('雲端尚無存檔。');
+        validateBackup(JSON.stringify(target));
+        api.validateItems(target);
+        if (!confirm(`帳號 ${session.displayName} · 本機最多保留兩份還原點。
+目前雲端：${row ? '#' + row.revision + ' ' + describeImport(row.payload) : '無'}
+目前本機：${describeImport(local)}
+套用後：${describeImport(target)}
+${payload ? '確定以此進度覆蓋雲端與本機嗎？' : '確定載入雲端進度並覆蓋本機嗎？'}`)) {
+          setMsg('已取消。');
+          return;
+        }
+        const backups = [];
+        if (payload && row) backups.push(row.payload);
+        if (local.entries['ro-survivors.characters.v1'] && local.entries['ro-survivors.account.v1']) backups.push(local);
+        if (backups.length) protectImport(localStorage, session.userId, ...backups);
         if (!unchanged()) throw Error('本機存檔已變動，請重新操作。');
+        if (!payload) {
+          if (session.revision === 0) snapshotGuestSave(localStorage);
+          applyPayloadAndReload(target, row);
+          return;
+        }
         setMsg('正在匯入…');
-        const result = await client.pushSave(fresh, payload, {expectedRevision: expected, insertOnly: !expected});
-        if (result.conflict || !unchanged()) throw Error('帳號或存檔有變動，請重新載入確認雲端版本。');
-        session = { ...result.session, revision: session.revision, lastSyncedAt: session.lastSyncedAt };
-        applyPayloadAndReload(payload, result.session.revision, result.session.lastSyncedAt, false);
+        // Reconcile a lost response or a failed local restore before the next upload.
+        needsCheck = true;
+        const result = await client.pushSave(session, payload, { expectedRevision: expected });
+        if (!current()) throw Error('登入狀態已變動，請重新整理。');
+        if (result.conflict || !unchanged()) {
+          conflict(result.row);
+          throw Error('存檔有變動，請重新比較進度。');
+        }
+        applyPayloadAndReload(payload, result.row);
       } catch (err) {
         setMsg(err.message, true);
       } finally {
         mutating = false;
-        if (status === 'dirty') scheduleAutoSync();
+        resume();
       }
-    }
-
-    function renderResolution(container) {
-      const { cloudRow, localPayload } = pendingResolution;
-      const localSum = summarizeSavePayload(localPayload);
-      const cloudSum = cloudRow?.payload ? summarizeSavePayload(cloudRow.payload) : { count: 0, names: [] };
-
-      const box = el('div', null, 'ted-card-box highlight');
-      if (!cloudRow) {
-        box.append(
-          el('div', `歡迎 ${session.displayName}！偵測到本機有訪客進度`, 'ted-box-title'),
-          el('p', `本機訪客存檔共有 ${localSum.count} 位角色：${localSum.names.join('、')}`, 'ted-row-meta'),
-          el('p', '是否要直接將目前的訪客進度匯入到這個雲端帳號？（匯入後跨裝置會自動同步）', 'ted-muted')
-        );
-        const row = el('div', null, 'ted-actions');
-        row.append(
-          btn('匯入訪客存檔到雲端（推薦）', async () => {
-            await importSave(localPayload, 0);
-          }, 'ro-btn primary small'),
-          btn('略過（保留訪客備份並重新開始）', () => {
-            snapshotGuestSave(localStorage);
-            pendingResolution = null;
-            setMsg('已將原本訪客存檔備份於本機；之後也可隨時從帳號面板匯入。');
-            render();
-          })
-        );
-        box.append(row);
-      } else {
-        box.append(
-          el('div', '本機與雲端皆有存檔，請選擇要保留哪一份', 'ted-box-title'),
-          el('p', `☁️ 雲端存檔（版本 #${cloudRow.revision} · ${fmtTime(cloudRow.updated_at)}）：${cloudSum.count} 位角色（${cloudSum.names.join('、') || '無'}）`, 'ted-row-meta'),
-          el('p', `💻 本機存檔：${localSum.count} 位角色（${localSum.names.join('、') || '無'}）`, 'ted-row-meta'),
-          el('p', '選擇載入雲端時，系統會先將目前的本機訪客存檔備份在瀏覽器中以防遺失。', 'ted-muted')
-        );
-        const row = el('div', null, 'ted-actions');
-        row.append(
-          btn('載入雲端存檔（推薦）', () => {
-            applyPayloadAndReload(cloudRow.payload, cloudRow.revision, cloudRow.updated_at, true);
-          }, 'ro-btn primary small'),
-          btn('匯入本機存檔覆蓋雲端', async () => {
-            await importSave(localPayload, cloudRow.revision);
-          })
-        );
-        box.append(row);
-      }
-      container.append(box);
     }
 
     function renderLoggedIn(container) {
       const top = el('div', null, 'ted-prog-bar');
       top.append(
-        el('span', `帳號：${session.displayName}`, 'ted-pill dust'),
-        el('span', `雲端版本：#${session.revision || 0}`, 'ted-pill'),
+        el('span', badgeText(), 'ted-pill dust'),
+        el('span', `本機基準版本：#${session.revision || 0}`, 'ted-pill'),
         el('span', `最後同步：${fmtTime(session.lastSyncedAt)}`, 'ted-pill')
       );
       container.append(top);
+      if (status === 'changed') {
+        container.append(btn('重新整理', () => location.reload()));
+        return;
+      }
 
-      if ((status === 'conflict' || status === 'stale') && conflictRow) {
-        const cSum = summarizeSavePayload(conflictRow.payload);
+      if (session.needsChoice && conflictRow !== undefined) {
+        const cloud = conflictRow;
+        const local = makeBackup(localStorage);
         const warn = el('div', null, 'ted-card-box highlight');
         warn.append(
-          el('div', '⚠️ 偵測到其他裝置有較新的雲端存檔', 'ted-box-title'),
-          el('p', `雲端版本 #${conflictRow.revision}（${fmtTime(conflictRow.updated_at)}）· ${cSum.count} 位角色：${cSum.names.join('、')}`, 'ted-row-meta')
+          el('div', '⚠️ 請比較進度並選擇要保留的存檔', 'ted-box-title'),
+          el('p', `本機：${describeImport(local)}`, 'ted-row-meta'),
+          el('p', cloud ? `雲端 #${cloud.revision}（${fmtTime(cloud.updated_at)}）：${describeImport(cloud.payload)}` : '雲端尚無存檔。', 'ted-row-meta'),
+          el('p', '自動同步已暫停。關閉視窗後仍可回來選擇。', 'ted-muted')
         );
         const act = el('div', null, 'ted-actions');
-        act.append(
-          btn('載入最新雲端存檔（推薦）', () => {
-            if (!api.canRestore()) { setMsg('請先回到首頁或角色選擇畫面再載入雲端存檔。', true); return; }
-            applyPayloadAndReload(conflictRow.payload, conflictRow.revision, conflictRow.updated_at, true);
-          }, 'ro-btn primary small'),
-          btn('強制以本機覆蓋雲端', async () => {
-            await importSave(makeBackup(localStorage), conflictRow.revision);
-          })
-        );
+        if (cloud) act.append(btn('載入雲端存檔', () => replaceSave(null, cloud.revision)));
+        if (summarizeSavePayload(local).count) act.append(btn(cloud ? '以本機覆蓋雲端' : '匯入本機進度到雲端',
+          () => replaceSave(makeBackup(localStorage), cloud?.revision ?? 0)));
         warn.append(act);
         container.append(warn);
       }
 
       const actionsBox = el('div', null, 'ted-card-box');
       actionsBox.append(
-        el('div', '自動同步已開啟', 'ted-box-title'),
-        el('p', '每次戰鬥結算、換裝、升星、洗鍊、合卡或配點後會自動同步到雲端；換手機或電腦登入同一帳號即可無縫續玩。', 'ted-muted')
+        el('div', pending ? '本機有尚未上傳的進度' : '雲端同步', 'ted-box-title'),
+        el('p', '離線時保留最新本機進度，恢復連線後自動同步。失敗時會逐步延長重試間隔，最長一分鐘。發生衝突時會等你選擇存檔。', 'ted-muted'),
+        el('p', '本機最多保留兩份還原點。同步前會定期備份上一份雲端進度，手動覆蓋前也會先備份。', 'ted-muted')
       );
 
       const btnRow = el('div', null, 'ted-prog-tabs');
-      btnRow.append(
-        btn('立即同步至雲端', async () => {
-          setMsg('同步中…');
-          const ok = await pushNow({ force: false });
-          if (ok) { setMsg('已同步至雲端！'); render(); }
-        }, 'ro-btn primary small'),
-        btn('從雲端重新拉取', async () => {
-          if (mutating) return setMsg('請等候存檔處理完成。', true);
-          try {
-            if (!api.canRestore()) throw new Error('請先回到首頁或角色選擇畫面再從雲端載入。');
-            setMsg('正在檢查雲端存檔…');
-            const client = getClient();
-            const { session: fresh, row } = await client.fetchSave(session);
-            session = fresh;
-            saveCloudSession(localStorage, session);
-            if (!row?.payload) { setMsg('雲端尚無存檔，請先點「立即同步至雲端」。', true); return; }
-            applyPayloadAndReload(row.payload, row.revision, row.updated_at, true);
-          } catch (err) {
-            setMsg(err.message, true);
-          }
-        })
-      );
+      if (!session.needsChoice) {
+        btnRow.append(
+          btn(pending || failures ? '立即重試' : '立即同步至雲端', async () => {
+            if (needsCheck) {
+              await checkCloudOnBoot();
+              if (needsCheck || !pending || session?.needsChoice) return setMsg(badgeText(), status !== 'synced');
+            }
+            const ok = await pushNow();
+            setMsg(ok ? '已同步至雲端！' : badgeText(), !ok);
+          }, 'ro-btn primary small'),
+          btn('從雲端重新拉取', () => replaceSave())
+        );
+      } else if (needsCheck) btnRow.append(btn('重新檢查雲端版本', checkCloudOnBoot));
 
       // Import local JSON backup or saved Guest snapshot into this cloud account
       const fileInput = el('input');
@@ -440,11 +541,12 @@ export function initCloudSync(api, modal, notify) {
           if (!api.canRestore()) throw new Error('請先回到首頁或角色選擇畫面再匯入存檔。');
           const file = fileInput.files[0];
           if (!file) return;
+          const user = session;
           const data = validateBackup(await file.text());
-          await importSave(data);
+          if (user !== session || !current()) throw Error('帳號或存檔已變動，請重新選擇檔案。');
+          await replaceSave(data);
           fileInput.value = '';
         } catch (err) {
-          suppressWatch = false;
           setMsg(err.message, true);
         }
       };
@@ -455,7 +557,7 @@ export function initCloudSync(api, modal, notify) {
       try {
         for (const point of recoveryPoints(localStorage, session.userId)) {
           btnRow.append(btn('還原至 ' + fmtTime(point.time) + ' · ' + describeImport(point.payload),
-            () => importSave(point.payload)));
+            () => replaceSave(point.payload)));
         }
       } catch { setMsg('還原點損壞，請先匯出目前存檔。', true); }
 
@@ -466,9 +568,8 @@ export function initCloudSync(api, modal, notify) {
           btn(`匯入先前訪客進度(${gSum.count}角)`, async () => {
             try {
               if (!api.canRestore()) throw new Error('請先回到首頁或角色選擇畫面再匯入訪客存檔。');
-              await importSave(guestSnap);
+              await replaceSave(guestSnap);
             } catch (err) {
-              suppressWatch = false;
               setMsg(err.message, true);
             }
           })
@@ -477,15 +578,25 @@ export function initCloudSync(api, modal, notify) {
 
       btnRow.append(
         btn('登出帳號', async () => {
-          if (mutating) return setMsg('請等候存檔處理完成。', true);
-          setMsg('正在儲存並登出…');
-          if (status === 'dirty') await pushNow({ silent: true });
-          try { await getClient().signOut(session); } catch {}
+          if (!current() || mutating || syncing) return setMsg('請確認登入狀態並等候同步完成。', true);
+          if (pending && !session.needsChoice) await pushNow({ silent: true });
+          if (!current()) return;
+          if ((pending || session.needsChoice) && !confirm('還有未同步的進度。登出會停止重試並保留本機存檔，確定登出嗎？')) return;
+          const previous = session;
+          try {
+            if (pending && hasLocalCharacters(localStorage)) protectImport(localStorage, session.userId, makeBackup(localStorage));
+            saveCloudSession(localStorage, null);
+          } catch (err) { return setMsg(err.message, true); }
+          clearTimeout(dirtyTimer);
           session = null;
-          conflictRow = null;
-          status = 'guest';
-          saveCloudSession(localStorage, null);
-          updateBadges();
+          conflictRow = undefined;
+          lastCloud = null;
+          unconfirmed = null;
+          pending = needsCheck = false;
+          dirtySince = undefined;
+          failures = 0;
+          show('guest');
+          try { void getClient().signOut(previous); } catch {}
           window.dispatchEvent(new Event('ro-cloud-auth-changed'));
           setMsg('已登出雲端帳號（本機保留目前進度）。');
           render();
@@ -556,52 +667,32 @@ export function initCloudSync(api, modal, notify) {
           }
           submitBtn.disabled = true;
           setMsg(mode === 'register' ? '正在建立帳號…' : '正在登入並檢查雲端存檔…');
-          const client = getClient();
+          const client = createCloudClient(getConfig());
           const newSession = mode === 'register'
             ? await client.signUp(userInp.value, passInp.value)
             : await client.signIn(userInp.value, passInp.value);
 
           const { session: fresh, row } = await client.fetchSave(newSession);
-          session = fresh;
-          if (row) {
-            session.revision = row.revision;
-            session.lastSyncedAt = row.updated_at;
-          }
-          saveCloudSession(localStorage, session);
-          status = 'synced';
-          updateBadges();
+          if (session || loadCloudSession(localStorage)) throw Error('其他視窗已登入，請重新整理。');
+          const local = makeBackup(localStorage);
+          const localHas = summarizeSavePayload(local).count > 0;
+          const identical = sameSave(local, row?.payload);
+          const needsChoice = !identical && (!!row || localHas);
+          const next = { ...fresh, needsChoice, revision: identical ? row.revision : 0, lastSyncedAt: identical ? row.updated_at : null };
+          saveCloudSession(localStorage, next);
+          session = next;
+          conflictRow = needsChoice ? row : undefined;
+          lastCloud = identical ? row.payload : null;
+          show(needsChoice ? 'conflict' : 'synced');
           window.dispatchEvent(new Event('ro-cloud-auth-changed'));
-
-          const localPayload = makeBackup(localStorage);
-          const localHas = summarizeSavePayload(localPayload).count > 0;
-
-          if (!row && localHas) {
-            // New account + local guest progress -> offer 1-click import!
-            pendingResolution = { cloudRow: null, localPayload };
-            render();
-            return;
-          }
-          if (row && !localHas) {
-            // New device with empty local storage -> auto-apply cloud save!
-            if (api.canRestore()) {
-              applyPayloadAndReload(row.payload, row.revision, row.updated_at, false);
-              return;
+          if (row && !identical && !localHas && api.canRestore() && sameSave(local, makeBackup(localStorage))) {
+            if (local.entries['ro-survivors.account.v1'] && local.entries['ro-survivors.characters.v1']) {
+              protectImport(localStorage, session.userId, local);
             }
-            conflictRow = row;
-            status = 'stale';
-            updateBadges();
-            setMsg('登入成功！請回到首頁或角色選擇畫面後點擊「載入最新雲端存檔」。');
-            render();
+            applyPayloadAndReload(row.payload, row);
             return;
           }
-          if (row && localHas) {
-            // Both cloud and local have characters -> ask cleanly!
-            pendingResolution = { cloudRow: row, localPayload };
-            render();
-            return;
-          }
-
-          setMsg(`已登入 ${session.displayName}！接下來建立角色與遊玩進度都會自動同步到雲端。`);
+          setMsg(needsChoice ? '已登入，請先選擇存檔。' : `已登入 ${session.displayName}！`);
           render();
         } catch (err) {
           setMsg(err.message, true);
@@ -623,8 +714,7 @@ export function initCloudSync(api, modal, notify) {
 
     function render() {
       content.replaceChildren();
-      if (pendingResolution) renderResolution(content);
-      else if (session) renderLoggedIn(content);
+      if (session) renderLoggedIn(content);
       else renderAuth(content);
     }
 
@@ -654,32 +744,31 @@ export function initCloudSync(api, modal, notify) {
   executeAccountMutation = async action => {
     if (!session || mutating || syncing) throw new Error('雲端存檔正在處理，請稍候再試。');
     if (api.game?.() && api.game().state !== 'over') throw new Error('請先結束戰鬥。');
-    const user = session.userId;
+    if (!current() || session.needsChoice) throw Error('請先確認雲端存檔。');
     mutating = true;
     clearTimeout(dirtyTimer);
     try {
       if (!await pushNow({ silent: true, transaction: true })) throw new Error('請先同步雲端存檔再操作。');
+      if (pending || !current()) throw Error('帳號或存檔有變動，請先同步。');
       const expected = session.revision + 1;
       const key = 'ro-survivors.account.v1';
       const before = localStorage.getItem(key);
+      needsCheck = true;
       const result = await action();
-      const { row, session: fresh } = await createCloudClient(getConfig()).fetchSave(
-        loadCloudSession(localStorage) ?? session
-      );
-      if (session?.userId !== user || row?.revision !== expected || localStorage.getItem(key) !== before) {
+      if (!current()) throw Error('帳號已變動，請重新整理。');
+      const { row } = await getClient().fetchSave(session);
+      if (!current() || row?.revision !== expected || localStorage.getItem(key) !== before) {
         throw new Error('操作已送出，請重新載入雲端存檔確認結果。');
       }
-      validateBackup(JSON.stringify(row.payload));
       suppressWatch = true;
       localStorage.setItem(key, row.payload.entries[key]);
-      session = { ...fresh, revision: row.revision, lastSyncedAt: row.updated_at };
-      saveCloudSession(localStorage, session);
-      updateBadges();
+      accept(row, !sameSave(row.payload, makeBackup(localStorage)));
       window.dispatchEvent(new Event('ro-save-replaced'));
       return result;
     } finally {
       suppressWatch = false;
       mutating = false;
+      resume();
     }
   };
 
@@ -687,7 +776,7 @@ export function initCloudSync(api, modal, notify) {
 
   return {
     open: openModal,
-    canRefine: () => !session || (navigator.onLine && !mutating && !conflictRow && ["synced","dirty","syncing"].includes(status) && loadCloudSession(localStorage)?.userId===session.userId),
-    syncNow: () => pushNow({ force: false }),
+    canRefine: () => !session || (navigator.onLine && !mutating && !session.needsChoice && ["synced","dirty","syncing"].includes(status) && current()),
+    syncNow: () => pushNow(),
   };
 }

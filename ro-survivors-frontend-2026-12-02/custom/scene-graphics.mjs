@@ -37,7 +37,9 @@ export function graphicsPanel(mode,maps,options){
     `<button class="ro-btn small" data-preset="${id}" aria-pressed="${id===current?.[0]}">${p.label}</button>`).join('')}</div></div>
     <small>${current?.[1].note??'沿用先前自訂的畫質設定。'} 地圖與人物於下次進入場景時完整套用。</small>
     ${row('phase','光線')}${row('weather','天候')}
-    <small>適用於廣場及戶外原野。洞穴與室內保留原有光源。${reduced?.matches?'裝置已開啟減少動態效果。':options.weatherFx?'':'請先開啟下方的天候特效。'}</small></section>`;
+    <small>適用於廣場及戶外原野。洞穴與室內保留原有光源。${reduced?.matches?'裝置已開啟減少動態效果。':options.weatherFx?'':'請先開啟下方的天候特效。'}</small>
+    <div class="scene-line"><b>高清貼圖快取</b><button type="button" class="ro-btn small" data-terrain-cache>管理</button></div>
+    <small role="status" id="terrain-status">可清除已下載的高清貼圖，保留角色與存檔。</small></section>`;
 }
 
 const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -49,7 +51,7 @@ export function scenePhase(natural){
 }
 export function drawSnow(g,time,width,height,quality){
   g.clear();
-  const count=Math.min(quality==='high'?150:70, Math.ceil(width*height/6500));
+  const count=Math.min(quality==='high'?150:quality==='low'?32:70, Math.ceil(width*height/6500));
   for(let i=0;i<count;i++){
     const drift=Math.sin(time*.9+i)*14;
     const x=((i*.618034%1)*width+time*8+drift+width)%width;
