@@ -101,7 +101,7 @@ export function loadHdMapsManifest(fetchImpl = globalThis.fetch, basePath = HD_M
 
 export function resolveHdMapAsset(manifest, mapName, relPath, enabled = getHdMapsEnabled(), basePath = HD_MAPS_BASE_PATH) {
   if (!enabled || !manifest?.maps || !mapName || !relPath) return null;
-  if (mapName === "abyss_lake") mapName = "byalan_field";
+  if (mapName === "tur_dun01" || mapName === "abyss_lake") mapName = "byalan_field";
   if (mapName === "abyss_lake_2") mapName = "payon_cave";
   if (mapName === "abyss_lake_3") mapName = "gef_dun01";
   if (mapName === "lhz_dun01") mapName = "c_tower2";

@@ -49,6 +49,8 @@ for name in [
     'standalone-geffen-dungeon.js',
     'standalone-clock-tower.js',
     'standalone-sphinx.js',
+    'standalone-turtle.js',
+    'custom/raid-core.mjs', 'custom/dark-raid.mjs', 'custom/dark-raid.css',
     'standalone-biolab.js',
     'custom/camp-core.mjs',
     'custom/camp.mjs',

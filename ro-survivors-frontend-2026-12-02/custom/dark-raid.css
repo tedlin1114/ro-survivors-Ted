@@ -1,0 +1,28 @@
+#dark-raid{box-sizing:border-box;background:#19172a;color:#fff0d7;border:2px solid #cc9f65;border-radius:13px;width:min(680px,97vw);max-height:96dvh;padding:0;overflow:auto;font:14px/1.45 system-ui}
+#dark-raid::backdrop{background:#09091ac9}
+#dark-raid header,#dark-raid footer{background:#362a46;padding:6px 12px;color:#ffdb93}
+#dark-raid header{display:flex;align-items:center;justify-content:space-between}
+#dark-raid section,#dark-raid fieldset{padding:9px 12px}
+#dark-raid fieldset{border:1px solid #776082;margin:7px;border-radius:8px}
+#dark-raid :is(select,input,button){box-sizing:border-box;min-width:0;padding:8px 6px;background:#fcdda3;color:#2f2039;border-radius:6px;border:1px solid #b48a5f;font-size:14px}
+#dark-raid button{cursor:pointer;font-weight:bold;touch-action:manipulation}
+#dark-raid button:disabled{opacity:.5}
+#dark-raid .raid-cards,#dark-raid .raid-start,#dark-raid .raid-controls:not([hidden]){display:flex;align-items:center;gap:5px;padding:7px}
+#dark-raid .raid-cards label,#dark-raid .raid-controls button{flex:1;min-width:0}
+#dark-raid select{display:block;width:100%;padding:6px 0}
+#dark-raid .raid-start{flex-wrap:wrap}
+#dark-raid .raid-start input{flex:1;min-width:125px}
+#dark-raid .raid-field,#dark-raid .raid-intro{background:linear-gradient(#19162ec7,#19162e9e),url('../assets/stages/glast_heim.jpg') center/cover}
+#dark-raid .raid-boss{display:flex;gap:8px;align-items:center}
+#dark-raid .raid-boss div{flex:1}
+#dark-raid progress{display:block;width:100%;accent-color:#f17175}
+#dark-raid .raid-boss img{width:54px;height:60px;object-fit:contain}
+#dark-raid strong{display:block;color:#ffd585;text-align:center;padding:4px}
+#dark-raid nav{display:flex;gap:6px}
+#dark-raid nav button{flex:1;color:white;background:#1617339c;min-height:77px;padding:1px}
+#dark-raid nav img{width:36px;max-width:44%;vertical-align:middle;image-rendering:pixelated}
+#dark-raid nav .here{outline:2px solid #88e2ec}
+#dark-raid nav .aim{background:#b32a45}
+#dark-raid aside{display:grid;gap:4px;padding:6px;grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
+#dark-raid aside div{background:linear-gradient(#207368,#205954) no-repeat #573142;padding:4px;overflow-wrap:anywhere;border-radius:5px}
+@media(min-width:600px){#dark-raid .raid-battle{display:grid;grid-template-columns:2fr 1fr}#dark-raid aside{align-content:center}}

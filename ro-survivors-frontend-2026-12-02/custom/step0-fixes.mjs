@@ -361,6 +361,7 @@ export const STAGE_BASE_HP_MULT = Object.freeze({
   gl_prison1: 1.70,
   abyss_03: 1.75,
   in_sphinx5: 1.75,
+  tur_dun01: 1.8,
   endless: 1.75,
 });
 

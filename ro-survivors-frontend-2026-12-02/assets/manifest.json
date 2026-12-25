@@ -296,7 +296,14 @@
     "zealotus": "sprites/gl_prison1/zealotus.json",
     "alice_pet": "sprites/alice_pet.json",
     "aliza_pet": "sprites/aliza_pet.json",
-    "zealotus_pet": "sprites/zealotus_pet.json"
+    "zealotus_pet": "sprites/zealotus_pet.json",
+    "island_eye": "sprites/island_eye.json",
+    "permeter": "sprites/permeter.json",
+    "solider": "sprites/solider.json",
+    "heater": "sprites/heater.json",
+    "freezer": "sprites/freezer.json",
+    "assaulter": "sprites/assaulter.json",
+    "turtle_general": "sprites/turtle_general.json"
   },
   "icons": {
     "job_knight": "icons/job_knight.png",
@@ -2378,7 +2385,8 @@
     "abyss_lake": "maps/byalan_field/abyss.json",
     "abyss_lake_2": "maps/payon_cave/abyss.json",
     "abyss_lake_3": "maps/gef_dun01/abyss.json",
-    "ted_snow": "maps/festival/winter.json"
+    "ted_snow": "maps/festival/winter.json",
+    "tur_dun01": "maps/byalan_field/island.json"
   },
   "characters": {
     "bodies": {
@@ -13947,32 +13955,7 @@
       "name": "Dragon Tail Card",
       "image": "cards/4178.png",
       "description": [
-        "AGI +1",
-        "FLEE +10",
-        "_______________________",
-        "Increases damage of Double Strafe and Arrow Shower by 5%.",
-        "_______________________",
-        "When equipped with Cruiser Card, Anolian Card, Alligator Card and Merman Card:",
-        "AGI +5",
-        "DEX +3",
-        "Increases Ranged Physical Damage by 20%.",
-        "Perfect HIT +20%",
-        " ",
-        "When equipped by Archer classes:",
-        "Random chance to inflict Coma status on Brute monster when dealing physical damage.",
-        "Increases experience gained from defeating Brute race monsters by 5%.",
-        "_______________________",
-        "When equipped with Cruiser Card, Anolian Card, Alligator Card and Green Ferus Card:",
-        "DEX +5",
-        "Increases damage of Arrow Vulcan by 5%.",
-        "Increases damage of Musical Strike and Throw Arrow by 10%.",
-        " ",
-        "When equipped by Bard or Dancer classes:",
-        "Random chance to auto-cast Level 2 Tarot Card of Fate when wearer receiving melee physical attacks.",
-        "_______________________",
-        "Type: Card",
-        "Compound on: Garment",
-        "Weight: 1"
+        "移動速度 +4%，AGI +2"
       ]
     },
     "4179": {
@@ -14968,6 +14951,55 @@
       "image": "cards/98111.png",
       "description": [
         "傷害 +6%"
+      ]
+    },
+    "4315": {
+      "name": "單眼蟲卡片",
+      "image": "cards/4315.png",
+      "description": [
+        "INT +2，最大 HP +40"
+      ]
+    },
+    "4311": {
+      "name": "果樹龜卡片",
+      "image": "cards/4311.png",
+      "description": [
+        "護甲 +2"
+      ]
+    },
+    "4220": {
+      "name": "岩石龜卡片",
+      "image": "cards/4220.png",
+      "description": [
+        "護甲 +3，VIT +1"
+      ]
+    },
+    "4331": {
+      "name": "火焰龜卡片",
+      "image": "cards/4331.png",
+      "description": [
+        "爆擊 +4%"
+      ]
+    },
+    "4319": {
+      "name": "水靈龜卡片",
+      "image": "cards/4319.png",
+      "description": [
+        "最大 HP +100"
+      ]
+    },
+    "4246": {
+      "name": "風靈龜卡片",
+      "image": "cards/4246.png",
+      "description": [
+        "STR +2，爆擊 +6%"
+      ]
+    },
+    "4305": {
+      "name": "烏龜將軍卡片",
+      "image": "cards/4305.png",
+      "description": [
+        "物理傷害 +12%"
       ]
     }
   },

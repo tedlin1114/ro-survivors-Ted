@@ -29,7 +29,7 @@ export function registerPyramidGearDrops(table) {
 // Check the full movement path on maps with narrow corridors or pillars.
 export function usesSweptMovement(game) {
   const map = game.script?.map;
-  return game.stageId === "pyramid" || map === "lhz_dun01" || map === "lhz_dun01_arena" || map === "gl_knt01" || map === "gl_prison1" || game.stageId === "abyss_03" || map === "abyss_lake" || map === "in_sphinx5";
+  return game.stageId === "pyramid" || map === "lhz_dun01" || map === "lhz_dun01_arena" || map === "gl_knt01" || map === "gl_prison1" || game.stageId === "abyss_03" || map === "abyss_lake" || map === "in_sphinx5" || map === "tur_dun01";
 }
 
 export function canPyramidMeleeHit(game, enemy, target) {
