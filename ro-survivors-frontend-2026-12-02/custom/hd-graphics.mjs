@@ -25,10 +25,8 @@ export function isMobileTouchDevice() {
   return false;
 }
 
-export function getDefaultHdMapsEnabled(isTouch) {
-  if (typeof isTouch === 'boolean') return !isTouch;
-  return !isMobileTouchDevice();
-}
+// Keep large texture downloads opt-in on every device, including desktops.
+export function getDefaultHdMapsEnabled() { return false; }
 
 export function getHdMapsEnabled() {
   if (cachedHdMaps !== null) return cachedHdMaps;
@@ -398,13 +396,7 @@ export function buildHdSpriteCanvas(sourceResource, frames, desiredScale = getHd
   const srcH = sourceResource.naturalHeight || sourceResource.height || 0;
   if (srcW <= 0 || srcH <= 0) return null;
 
-  const mobile = isMobileTouchDevice();
-  const dimLimit = mobile ? Math.min(maxTexSize, 2048) : maxTexSize;
-  const pixelBudget = mobile ? 2_500_000 : 12_000_000;
-  let scale = mobile ? Math.min(desiredScale, 2) : desiredScale;
-  while (scale > 1 && (srcW * scale > dimLimit || srcH * scale > dimLimit || srcW * srcH * scale * scale > pixelBudget)) {
-    scale--;
-  }
+  const scale = selectSpriteScale(srcW, srcH, desiredScale, maxTexSize);
   if (scale <= 1) return null;
 
   let srcImageData;
@@ -427,4 +419,36 @@ export function buildHdSpriteCanvas(sourceResource, frames, desiredScale = getHd
   const ctx = canvas.getContext('2d');
   ctx.putImageData(new ImageData(out.data, out.width, out.height), 0, 0);
   return { canvas, scale: out.scale };
+}
+
+export function selectSpriteScale(srcW, srcH, desiredScale, maxTexSize = 4096, mobile = isMobileTouchDevice()) {
+  const dimLimit = mobile ? Math.min(maxTexSize, 2048) : maxTexSize;
+  const pixelBudget = mobile ? 2_500_000 : 12_000_000;
+  let scale = Math.min(3, desiredScale);
+  while (scale > 1 && (srcW * scale > dimLimit || srcH * scale > dimLimit || srcW * srcH * scale * scale > pixelBudget)) {
+    scale--;
+  }
+  return scale;
+}
+
+const ultraTerrain = new Set(['byalan_field', 'payon_cave', 'gef_dun01', 'gl_prison1',
+  'prontera', 'prontera_field', 'prontera_plaza', 'prt_fild08']);
+
+export function terrainTier() {
+  return !getHdMapsEnabled() ? 'original' : getHdMode() === 'hd3' ? 'ultra' : 'hd';
+}
+
+// Only request one resolution at a time. Already-4096 atlases reuse their HD URL.
+export async function loadTerrainTexture(load, original, hd, tier) {
+  const paths = [original];
+  if (hd && tier !== 'original') {
+    paths.unshift(hd);
+    if (tier === 'ultra' && hd.endsWith('/atlas.webp') && ultraTerrain.has(hd.split('/').at(-2))) {
+      paths.unshift(hd.replace(/atlas\.webp$/, 'atlas-4k.webp'));
+    }
+  }
+  for (const url of paths) {
+    try { return { tex: await load(url, true), url }; }
+    catch (error) { if (url === original) throw error; }
+  }
 }

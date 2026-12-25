@@ -38,7 +38,7 @@ for name in [
     'custom/festival-mail.mjs',
     'custom/online-core.mjs',
     'custom/online-social.mjs',
-    'custom/hd-graphics.mjs',
+    'custom/hd-graphics.mjs', 'custom/scene-graphics.mjs',
     'custom/step0-fixes.mjs',
     'custom/seed-challenge-core.mjs',
     'custom/seed-challenge.mjs',

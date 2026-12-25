@@ -219,6 +219,11 @@ function backups() {
 }
 export const TedQol = {
   mode:()=>prefs.mode,
+  setMode(mode){
+    if(prefs.mode!==mode){prefs.mode=mode;persist()}
+    const button=$('ted-performance');
+    if(button)button.textContent='效能：'+({auto:'自動',eco:'省電',normal:'原設定'})[mode];
+  },
   warn(game, source, shape, duration){
     if (!source.def?.boss || game!==api?.game() || game.time < game.nextAlert) return;
     game.nextAlert=game.time+1;
@@ -242,15 +247,10 @@ export const TedQol = {
   init(adapter) {
     mountFloatingChat($('chat-toggle'));
     api=adapter;
-    const modes={auto:'自動',eco:'省電',normal:'原設定'};
-    const performanceButton=button('',()=>{
-      prefs.mode=({auto:'eco',eco:'normal',normal:'auto'})[prefs.mode];
-      persist();labelMode();
-    });
-    function labelMode(){performanceButton.textContent='效能：'+modes[prefs.mode]}
-    labelMode();
+    const performanceButton=button('',()=>TedQol.setMode(({auto:'eco',eco:'normal',normal:'auto'})[prefs.mode]));
     performanceButton.id='ted-performance';
     $('opt-body')?.after(performanceButton);
+    TedQol.setMode(prefs.mode);
     const feed=el('div'); feed.id='ted-loot-feed'; feed.setAttribute('aria-live','polite'); feed.setAttribute('aria-label','取得物品'); document.body.append(feed);
     mountButton($('sp-top'),'ted-backup-home','存檔備份',backups);
     mountButton($('lobby-actions'),'ted-backup-lobby','存檔備份',backups);

@@ -124,7 +124,7 @@ test('HD mode selection controls sprite scale, 3D pixel ratio, anisotropy, and n
 
 test('HD map pack preference defaults, persistence, manifest caching, and URL resolution', async () => {
   resetHdStateCacheForTest();
-  assert.equal(getDefaultHdMapsEnabled(false), true);
+  assert.equal(getDefaultHdMapsEnabled(false), false);
   assert.equal(getDefaultHdMapsEnabled(true), false);
 
   const changes = [];

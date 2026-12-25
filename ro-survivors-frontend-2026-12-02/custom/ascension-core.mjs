@@ -149,11 +149,12 @@ export function tickGrowth(game){
       game.healPlayer(Math.round(game.stats.maxHp*heal));
       state.guard=guard;state.wardUntil=now+4;
       state.jobAt=now+16;
+      game.onAscensionFx?.('ward');
       game.events.onLoot?.(name+' · '+ward);
     }else{
       const used=hit(strike,targets,power,radius);
       state.jobAt=now+(used?12:1);
-      if(used)game.events.onLoot?.(name+' · '+strike);
+      if(used){game.onAscensionFx?.('strike');game.events.onLoot?.(name+' · '+strike);}
     }
   }
   if(state.pet?.rank===3&&now>=state.petAt){
