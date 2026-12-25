@@ -41,6 +41,17 @@ for name in [
     'custom/seed-challenge-core.mjs',
     'custom/seed-challenge.mjs',
     'custom/tablet-responsive.css',
+    'extensions/gear.js',
+    'standalone-boss-fury.js',
+    'standalone-time-stop.js',
+    'standalone-card-triggers.js',
+    'standalone-mirror-image.js',
+    'standalone-geffen-dungeon.js',
+    'standalone-clock-tower.js',
+    'standalone-sphinx.js',
+    'standalone-biolab.js',
+    'standalone-abyss.js',
+    'standalone-clock-tower-cards.js',
 ]:
     if name not in names:
         names.append(name)

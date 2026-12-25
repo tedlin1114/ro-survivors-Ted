@@ -271,7 +271,32 @@
     "khalitzburg": "sprites/glast_heim/khalitzburg.json",
     "abysmal_knight": "sprites/glast_heim/abysmal_knight.json",
     "dark_lord": "sprites/glast_heim/dark_lord.json",
-    "npc_princess_traveler": "sprites/story/npc_princess_traveler.json"
+    "npc_princess_traveler": "sprites/story/npc_princess_traveler.json",
+    "marionette": "sprites/geffen_dungeon/marionette.json",
+    "deviruchi": "sprites/geffen_dungeon/deviruchi.json",
+    "nightmare": "sprites/geffen_dungeon/nightmare.json",
+    "doppelganger": "sprites/geffen_dungeon/doppelganger.json",
+    "punk": "sprites/clock_tower/punk.json",
+    "rideword": "sprites/clock_tower/rideword.json",
+    "clock": "sprites/clock_tower/clock.json",
+    "alarm": "sprites/clock_tower/alarm.json",
+    "elder": "sprites/clock_tower/elder.json",
+    "c_tower_manager": "sprites/clock_tower/c_tower_manager.json",
+    "timeholder": "sprites/clock_tower/timeholder.json",
+    "raydric": "sprites/gl_knt01/raydric.json",
+    "raydric_archer": "sprites/gl_knt01/raydric_archer.json",
+    "alice": "sprites/gl_knt01/alice.json",
+    "whisper_boss": "sprites/gl_knt01/whisper_boss.json",
+    "dark_illusion": "sprites/gl_knt01/dark_illusion.json",
+    "skel_prisoner": "sprites/gl_prison1/skel_prisoner.json",
+    "zombie_prisoner": "sprites/gl_prison1/zombie_prisoner.json",
+    "injustice": "sprites/gl_prison1/injustice.json",
+    "rybio": "sprites/gl_prison1/rybio.json",
+    "phendark": "sprites/gl_prison1/phendark.json",
+    "zealotus": "sprites/gl_prison1/zealotus.json",
+    "alice_pet": "sprites/alice_pet.json",
+    "aliza_pet": "sprites/aliza_pet.json",
+    "zealotus_pet": "sprites/zealotus_pet.json"
   },
   "icons": {
     "job_knight": "icons/job_knight.png",
@@ -2236,7 +2261,69 @@
     "glast_heim_dark_lord_stand": "sounds/glast_heim/glast_heim_dark_lord_stand.wav",
     "glast_heim_dark_lord_attack": "sounds/glast_heim/glast_heim_dark_lord_attack.wav",
     "glast_heim_dark_lord_damage": "sounds/glast_heim/glast_heim_dark_lord_damage.wav",
-    "glast_heim_dark_lord_die": "sounds/glast_heim/glast_heim_dark_lord_die.wav"
+    "glast_heim_dark_lord_die": "sounds/glast_heim/glast_heim_dark_lord_die.wav",
+    "geffen_dungeon_nightmare_stand1": "sounds/geffen_dungeon/geffen_dungeon_nightmare_stand1.wav",
+    "geffen_dungeon_nightmare_stand2": "sounds/geffen_dungeon/geffen_dungeon_nightmare_stand2.wav",
+    "geffen_dungeon_nightmare_step2": "sounds/geffen_dungeon/geffen_dungeon_nightmare_step2.wav",
+    "geffen_dungeon_nightmare_step3": "sounds/geffen_dungeon/geffen_dungeon_nightmare_step3.wav",
+    "geffen_dungeon_nightmare_step1": "sounds/geffen_dungeon/geffen_dungeon_nightmare_step1.wav",
+    "geffen_dungeon_nightmare_attack1": "sounds/geffen_dungeon/geffen_dungeon_nightmare_attack1.wav",
+    "geffen_dungeon_nightmare_attack2": "sounds/geffen_dungeon/geffen_dungeon_nightmare_attack2.wav",
+    "geffen_dungeon_nightmare_damage1": "sounds/geffen_dungeon/geffen_dungeon_nightmare_damage1.wav",
+    "geffen_dungeon_nightmare_damage2": "sounds/geffen_dungeon/geffen_dungeon_nightmare_damage2.wav",
+    "geffen_dungeon_nightmare_die": "sounds/geffen_dungeon/geffen_dungeon_nightmare_die.wav",
+    "geffen_dungeon_deviruchi_stand": "sounds/geffen_dungeon/geffen_dungeon_deviruchi_stand.wav",
+    "geffen_dungeon_deviruchi_move": "sounds/geffen_dungeon/geffen_dungeon_deviruchi_move.wav",
+    "geffen_dungeon_deviruchi_attack": "sounds/geffen_dungeon/geffen_dungeon_deviruchi_attack.wav",
+    "geffen_dungeon_marionette_stand": "sounds/geffen_dungeon/geffen_dungeon_marionette_stand.wav",
+    "geffen_dungeon_marionette_attack": "sounds/geffen_dungeon/geffen_dungeon_marionette_attack.wav",
+    "geffen_dungeon_marionette_die": "sounds/geffen_dungeon/geffen_dungeon_marionette_die.wav",
+    "geffen_dungeon__swordman_attack": "sounds/geffen_dungeon/geffen_dungeon__swordman_attack.wav",
+    "geffen_dungeon_monster_clothes": "sounds/monster_clothes.wav",
+    "geffen_dungeon_doppleganger_damage": "sounds/geffen_dungeon/geffen_dungeon_doppleganger_damage.wav",
+    "geffen_dungeon_doppleganger_die": "sounds/doppleganger_die.wav",
+    "monk_fury": "sounds/monk_fury.wav",
+    "clock_tower_punk_attack": "sounds/clock_tower/clock_tower_punk_attack.wav",
+    "clock_tower_rideword_stand": "sounds/clock_tower/clock_tower_rideword_stand.wav",
+    "clock_tower_monster_book": "sounds/clock_tower/clock_tower_monster_book.wav",
+    "clock_tower_clock_stand": "sounds/clock_tower/clock_tower_clock_stand.wav",
+    "clock_tower_monster_woodenmail": "sounds/monster_woodenmail.wav",
+    "clock_tower_alarm_move": "sounds/clock_tower/clock_tower_alarm_move.wav",
+    "clock_tower_were_wolf_attack": "sounds/clock_tower/clock_tower_were_wolf_attack.wav",
+    "clock_tower_monster_mechanic": "sounds/clock_tower/clock_tower_monster_mechanic.wav",
+    "clock_tower_alarm_die": "sounds/clock_tower/clock_tower_alarm_die.wav",
+    "clock_tower_elder_attack": "sounds/clock_tower/clock_tower_elder_attack.wav",
+    "clock_tower_c_tower_manager_stand": "sounds/clock_tower/clock_tower_c_tower_manager_stand.wav",
+    "clock_tower_c_tower_manager_attack": "sounds/clock_tower/clock_tower_c_tower_manager_attack.wav",
+    "clock_tower_c_tower_manager_die": "sounds/clock_tower/clock_tower_c_tower_manager_die.wav",
+    "clock_tower_c_tower_manager_die2": "sounds/clock_tower/clock_tower_c_tower_manager_die2.wav",
+    "gl_knt01_raydric_move": "sounds/gl_knt01/gl_knt01_raydric_move.wav",
+    "gl_knt01_raydric_attack": "sounds/gl_knt01/gl_knt01_raydric_attack.wav",
+    "gl_knt01_raydric_damage": "sounds/gl_knt01/gl_knt01_raydric_damage.wav",
+    "gl_knt01_raydric_die": "sounds/gl_knt01/gl_knt01_raydric_die.wav",
+    "gl_knt01_attack_bow1": "sounds/gl_knt01/gl_knt01_attack_bow1.wav",
+    "gl_knt01_attack_bow2": "sounds/gl_knt01/gl_knt01_attack_bow2.wav",
+    "pets_alice_stand": "sounds/pets/pets_alice_stand.wav",
+    "pets_alice_move1": "sounds/pets/pets_alice_move1.wav",
+    "pets_alice_move2": "sounds/pets/pets_alice_move2.wav",
+    "gl_prison1_skel_prisoner_stand": "sounds/gl_prison1/gl_prison1_skel_prisoner_stand.wav",
+    "gl_prison1_zombie_prisoner_move2": "sounds/gl_prison1/gl_prison1_zombie_prisoner_move2.wav",
+    "gl_prison1_zombie_prisoner_move1": "sounds/gl_prison1/gl_prison1_zombie_prisoner_move1.wav",
+    "gl_prison1_monster_skelton": "sounds/monster_skelton.wav",
+    "gl_prison1_skel_prisoner_die": "sounds/gl_prison1/gl_prison1_skel_prisoner_die.wav",
+    "gl_prison1_zombie_prisoner_stand": "sounds/gl_prison1/gl_prison1_skel_prisoner_stand.wav",
+    "gl_prison1_zombie_prisoner_attack": "sounds/gl_prison1/gl_prison1_zombie_prisoner_attack.wav",
+    "gl_prison1_monster_zombie": "sounds/glast_heim/glast_heim_monster_zombie.wav",
+    "gl_prison1_zombie_prisoner_die": "sounds/gl_prison1/gl_prison1_zombie_prisoner_die.wav",
+    "gl_prison1_injustice_move": "sounds/gl_prison1/gl_prison1_injustice_move.wav",
+    "gl_prison1_injustice_attack": "sounds/gl_prison1/gl_prison1_injustice_attack.wav",
+    "gl_prison1_monster_flesh": "sounds/monster_flesh.wav",
+    "gl_prison1_injustice_die": "sounds/gl_prison1/gl_prison1_injustice_die.wav",
+    "gl_prison1_libio_stand": "sounds/gl_prison1/gl_prison1_libio_stand.wav",
+    "gl_prison1_libio_attack": "sounds/gl_prison1/gl_prison1_libio_attack.wav",
+    "gl_prison1_pendalk_stand": "sounds/gl_prison1/gl_prison1_pendalk_stand.wav",
+    "gl_prison1_whip": "sounds/gl_prison1/gl_prison1_whip.wav",
+    "gl_prison1_chain": "sounds/gl_prison1/gl_prison1_chain.wav"
   },
   "bgm": {
     "field": "bgm/field.mp3",
@@ -2254,7 +2341,9 @@
     "geffen": "bgm/geffen.mp3",
     "orc_village": "bgm/orc_village.mp3",
     "labyrinth": "bgm/labyrinth.mp3",
-    "glast_heim": "bgm/glast_heim.mp3"
+    "glast_heim": "bgm/glast_heim.mp3",
+    "geffen_dungeon": "bgm/geffen_dungeon.mp3",
+    "clock_tower": "bgm/clock_tower.mp3"
   },
   "maps": {
     "prt_fild08": "maps/prt_fild08/map.json",
@@ -2279,7 +2368,16 @@
     "pyramid": "maps/pyramid/map.json",
     "gef_fild10": "maps/gef_fild10/map.json",
     "prt_maze02": "maps/prt_maze02/map.json",
-    "gl_chyard": "maps/gl_chyard/map.json"
+    "gl_chyard": "maps/gl_chyard/map.json",
+    "gef_dun01": "maps/gef_dun01/map.json",
+    "c_tower2": "maps/c_tower2/map.json",
+    "gl_knt01": "maps/gl_knt01/map.json",
+    "gl_prison1": "maps/gl_prison1/map.json",
+    "in_sphinx5": "maps/pyramid/sphinx.json",
+    "lhz_dun01": "maps/c_tower2/lab.json",
+    "abyss_lake": "maps/byalan_field/abyss.json",
+    "abyss_lake_2": "maps/payon_cave/abyss.json",
+    "abyss_lake_3": "maps/gef_dun01/abyss.json"
   },
   "characters": {
     "bodies": {
@@ -10723,6 +10821,26 @@
         "Diet: Pet Food"
       ]
     },
+    "9026": {
+      "name": "Zealotus Egg",
+      "slots": 0,
+      "icon": "items/9004.png",
+      "art": "items/9027_art.png",
+      "description": [
+        "Zealotus's egg hatches at the end of the expedition.",
+        "Type: Monster Egg"
+      ]
+    },
+    "9027": {
+      "name": "Alice Egg",
+      "slots": 0,
+      "icon": "items/9004.png",
+      "art": "items/9027_art.png",
+      "description": [
+        "Alice's egg hatches at the end of the expedition.",
+        "Type: Monster Egg"
+      ]
+    },
     "9045": {
       "name": "Whisper Egg",
       "slots": 0,
@@ -10944,6 +11062,16 @@
         "_______________________",
         "Type: Monster Egg",
         "Diet: Luxurious Pet Food"
+      ]
+    },
+    "9120": {
+      "name": "Aliza Egg",
+      "slots": 0,
+      "icon": "items/9004.png",
+      "art": "items/9027_art.png",
+      "description": [
+        "Aliza evolves from Alice at the Pet Keeper.",
+        "Type: Monster Egg"
       ]
     },
     "9138": {
@@ -13449,6 +13577,19 @@
         "Weight: 1"
       ]
     },
+    "4113": {
+      "name": "Marionette Card",
+      "image": "cards/4113.png",
+      "description": [
+        "Flee +3%.",
+        "Dodging creates a clone with 100% of your max HP for 2 seconds. Cooldown: 8 seconds.",
+        "Only one clone can exist at a time, including the Ninja's Mirror Image.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Garment",
+        "Weight: 1"
+      ]
+    },
     "4114": {
       "name": "Argiope Card",
       "image": "cards/4114.png",
@@ -13507,6 +13648,18 @@
         "Weight: 1"
       ]
     },
+    "4122": {
+      "name": "Deviruchi Card",
+      "image": "cards/4122.png",
+      "description": [
+        "STR +1.",
+        "Reduces the duration of enemy silence by 50%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Headgear",
+        "Weight: 1"
+      ]
+    },
     "4123": {
       "name": "Eddga Card",
       "image": "cards/4123.png",
@@ -13527,6 +13680,18 @@
         "_______________________",
         "Type: Card",
         "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4127": {
+      "name": "Nightmare Card",
+      "image": "cards/4127.png",
+      "description": [
+        "AGI +1.",
+        "Reduces the duration of enemy slows by 50%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Headgear",
         "Weight: 1"
       ]
     },
@@ -13565,6 +13730,17 @@
         "Weight: 1"
       ]
     },
+    "4133": {
+      "name": "Raydric Card",
+      "image": "cards/4133.png",
+      "description": [
+        "Take 20% less damage from Neutral monsters.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Garment",
+        "Weight: 1"
+      ]
+    },
     "4136": {
       "name": "Khalitzburg Card",
       "image": "cards/4136.png",
@@ -13592,6 +13768,17 @@
       "image": "cards/4140.png",
       "description": [
         "Deal 25% more physical damage to bosses.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4142": {
+      "name": "Doppelganger Card",
+      "image": "cards/4142.png",
+      "description": [
+        "Basic attack speed +15%.",
         "_______________________",
         "Type: Card",
         "Compound on: Weapon",
@@ -13684,6 +13871,18 @@
         "Weight: 1"
       ]
     },
+    "4166": {
+      "name": "Nightmare Terror Card",
+      "image": "cards/4166.png",
+      "description": [
+        "6% chance when taking damage to curse the attacker, increasing damage taken by 25% for 4 seconds.",
+        "Movement speed -50% for 4 seconds (2 seconds for bosses). The damage increase does not stack with Napalm Vulcan.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Armor",
+        "Weight: 1"
+      ]
+    },
     "4168": {
       "name": "Dark Lord Card",
       "image": "cards/4168.png",
@@ -13693,6 +13892,18 @@
         "_______________________",
         "Type: Card",
         "Compound on: Shoes",
+        "Weight: 1"
+      ]
+    },
+    "4169": {
+      "name": "Dark Illusion Card",
+      "image": "cards/4169.png",
+      "description": [
+        "Cast time -20%.",
+        "With Dark Lord Card, Max HP +10%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Headgear",
         "Weight: 1"
       ]
     },
@@ -13791,6 +14002,30 @@
         "Weight: 1"
       ]
     },
+    "4185": {
+      "name": "Rideword Card",
+      "image": "cards/4185.png",
+      "description": [
+        "INT +1.",
+        "Acolyte classes gain an additional 1 INT and 1 Armor.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Headgear",
+        "Weight: 1"
+      ]
+    },
+    "4187": {
+      "name": "Raydric Archer Card",
+      "image": "cards/4187.png",
+      "description": [
+        "DEX +2.",
+        "Basic attack speed +5%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Accessory",
+        "Weight: 1"
+      ]
+    },
     "4190": {
       "name": "Wraith Card",
       "image": "cards/4190.png",
@@ -13799,6 +14034,18 @@
         "_______________________",
         "Type: Card",
         "Compound on: Accessory",
+        "Weight: 1"
+      ]
+    },
+    "4194": {
+      "name": "Rybio Card",
+      "image": "cards/4194.png",
+      "description": [
+        "3% chance when physically hit to stun the attacker for 2 seconds.",
+        "Base DEX 77 or higher raises the chance to 9%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Armor",
         "Weight: 1"
       ]
     },
@@ -13843,6 +14090,19 @@
         "When equipped by Archer classes:",
         "Random chance to inflict Coma status on Brute monster when dealing physical damage.",
         "Increases experience gained from defeating Brute race monsters by 5%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Shoes",
+        "Weight: 1"
+      ]
+    },
+    "4204": {
+      "name": "Mini Demon Card",
+      "image": "cards/4204.png",
+      "description": [
+        "Base and Job EXP from all monster kills +20%.",
+        "Damage taken +10%.",
+        "Does not affect in-run EXP gems.",
         "_______________________",
         "Type: Card",
         "Compound on: Shoes",
@@ -13947,6 +14207,18 @@
         "Weight: 1"
       ]
     },
+    "4222": {
+      "name": "Skeleton Prisoner Card",
+      "image": "cards/4222.png",
+      "description": [
+        "3% chance when physically hit to put the attacker to sleep for 3 seconds.",
+        "Any damage wakes it.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Armor",
+        "Weight: 1"
+      ]
+    },
     "4224": {
       "name": "Stem Worm Card",
       "image": "cards/4224.png",
@@ -13982,6 +14254,19 @@
         "Weight: 1"
       ]
     },
+    "4229": {
+      "name": "Clock Tower Manager Card",
+      "image": "cards/4229.png",
+      "description": [
+        "INT +3.",
+        "Cast speed +5.",
+        "Does not stack with another copy of this card.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Headgear",
+        "Weight: 1"
+      ]
+    },
     "4239": {
       "name": "Iron Fist Card",
       "image": "cards/4239.png",
@@ -13991,6 +14276,43 @@
         "_______________________",
         "Type: Card",
         "Compound on: Shoes",
+        "Weight: 1"
+      ]
+    },
+    "4244": {
+      "name": "Alarm Card",
+      "image": "cards/4244.png",
+      "description": [
+        "VIT +1.",
+        "Max HP +5%.",
+        "Does not stack with another copy of this card.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Shoes",
+        "Weight: 1"
+      ]
+    },
+    "4251": {
+      "name": "Elder Card",
+      "image": "cards/4251.png",
+      "description": [
+        "Magic damage against minibosses and MVPs +15%.",
+        "Does not stack with another copy of this card.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4253": {
+      "name": "Alice Card",
+      "image": "cards/4253.png",
+      "description": [
+        "Take 40% less physical damage from minibosses and MVPs.",
+        "Take 40% more physical damage from normal and elite monsters.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Shield",
         "Weight: 1"
       ]
     },
@@ -14040,6 +14362,40 @@
         "_______________________",
         "Type: Card",
         "Compound on: Garment",
+        "Weight: 1"
+      ]
+    },
+    "4268": {
+      "name": "Injustice Card",
+      "image": "cards/4268.png",
+      "description": [
+        "8% chance on a physical hit to cast Level 1 Sonic Blow on that enemy.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4275": {
+      "name": "Zombie Prisoner Card",
+      "image": "cards/4275.png",
+      "description": [
+        "EXP from Undead monsters +10%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Shoes",
+        "Weight: 1"
+      ]
+    },
+    "4277": {
+      "name": "Zealotus Card",
+      "image": "cards/4277.png",
+      "description": [
+        "LUK +2.",
+        "Arrow Vulcan and Dissonance damage +10%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Shield",
         "Weight: 1"
       ]
     },
@@ -14119,6 +14475,19 @@
         "Weight: 1"
       ]
     },
+    "4299": {
+      "name": "Clock Card",
+      "image": "cards/4299.png",
+      "description": [
+        "Reduces a hit that would cost at least 20% of max HP by 40% after defense and shields.",
+        "Subject to the damage reduction cap. Does not affect pure damage. Cooldown: 8 seconds.",
+        "Does not stack with another copy of this card.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Armor",
+        "Weight: 1"
+      ]
+    },
     "4301": {
       "name": "Killer Mantis Card",
       "image": "cards/4301.png",
@@ -14131,6 +14500,20 @@
         "Weight: 1"
       ]
     },
+    "4303": {
+      "name": "Giant Whisper Card",
+      "image": "cards/4303.png",
+      "description": [
+        "Dodge +2%.",
+        "Base STR 80 or higher grants ATK +20.",
+        "Base VIT 80 or higher grants Max HP +3%.",
+        "Base LUK 80 or higher grants Critical Chance +3%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Garment",
+        "Weight: 1"
+      ]
+    },
     "4306": {
       "name": "Toad Card",
       "image": "cards/4306.png",
@@ -14139,6 +14522,19 @@
         "_______________________",
         "When equipped with an Roda Frog Card:",
         "FLEE +18",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Garment",
+        "Weight: 1"
+      ]
+    },
+    "4313": {
+      "name": "Punk Card",
+      "image": "cards/4313.png",
+      "description": [
+        "Flee +3%.",
+        "Dodging an attack grants 20% movement speed for 2 seconds. Cooldown: 6 seconds.",
+        "Does not stack with another copy of this card.",
         "_______________________",
         "Type: Card",
         "Compound on: Garment",
@@ -14179,6 +14575,18 @@
         "_______________________",
         "Type: Card",
         "Compound on: Garment",
+        "Weight: 1"
+      ]
+    },
+    "4329": {
+      "name": "Phendark Card",
+      "image": "cards/4329.png",
+      "description": [
+        "Melee physical attacks absorb 1% of the damage dealt to Demi-Human monsters and players as HP.",
+        "Shares the lifesteal cap.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
         "Weight: 1"
       ]
     },
@@ -14247,6 +14655,33 @@
         "Weight: 1"
       ]
     },
+    "4625": {
+      "name": "Timeholder Card",
+      "image": "cards/4625.png",
+      "description": [
+        "MATK +15%.",
+        "Direct magic hits stop normal and elite monsters within 160 units of impact for 1.5 seconds. Cooldown: 10 seconds.",
+        "Cannot stop bosses or players. Damage over time and reflected damage do not trigger this effect.",
+        "Does not stack with another copy of this card.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4626": {
+      "name": "Angry Clock Card",
+      "image": "cards/4626.png",
+      "description": [
+        "Physical damage against normal and elite monsters +15%.",
+        "Excludes minibosses and MVPs.",
+        "Does not stack with another copy of this card.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
     "300297": {
       "name": "Goblin King Card",
       "image": "cards/300297.png",
@@ -14259,6 +14694,202 @@
         "Type: Card",
         "Compound on: Shoes",
         "Weight: 1"
+      ]
+    },
+    "4064": {
+      "name": "傑洛米卡片",
+      "image": "cards/4064.png",
+      "description": [
+        "DEX +3"
+      ]
+    },
+    "4104": {
+      "name": "諾可伊卡片",
+      "image": "cards/4104.png",
+      "description": [
+        "物理傷害 +6%"
+      ]
+    },
+    "4099": {
+      "name": "帕莎納卡片",
+      "image": "cards/4099.png",
+      "description": [
+        "護甲 +1，火屬性減傷 20%"
+      ]
+    },
+    "4112": {
+      "name": "馬爾杜克卡片",
+      "image": "cards/4112.png",
+      "description": [
+        "VIT +1，減傷 3%"
+      ]
+    },
+    "4126": {
+      "name": "米洛斯卡片",
+      "image": "cards/4126.png",
+      "description": [
+        "STR +1，對大型魔物物理傷害 +15%"
+      ]
+    },
+    "4138": {
+      "name": "安畢斯卡片",
+      "image": "cards/4138.png",
+      "description": [
+        "物理減傷 10%"
+      ]
+    },
+    "4148": {
+      "name": "法老王卡片",
+      "image": "cards/4148.png",
+      "description": [
+        "DEX +3，技能冷卻 -6%"
+      ]
+    },
+    "98001": {
+      "name": "闇●劍士卡片",
+      "image": "cards/98001.png",
+      "description": [
+        "STR +3"
+      ]
+    },
+    "98002": {
+      "name": "闇●盜賊卡片",
+      "image": "cards/98002.png",
+      "description": [
+        "AGI +3"
+      ]
+    },
+    "98003": {
+      "name": "闇●弓箭手卡片",
+      "image": "cards/98003.png",
+      "description": [
+        "DEX +3"
+      ]
+    },
+    "98004": {
+      "name": "闇●商人卡片",
+      "image": "cards/98004.png",
+      "description": [
+        "LUK +3"
+      ]
+    },
+    "98005": {
+      "name": "闇●服事卡片",
+      "image": "cards/98005.png",
+      "description": [
+        "VIT +3"
+      ]
+    },
+    "98006": {
+      "name": "闇●魔法師卡片",
+      "image": "cards/98006.png",
+      "description": [
+        "INT +3"
+      ]
+    },
+    "98007": {
+      "name": "闇●刺客卡片",
+      "image": "cards/98007.png",
+      "description": [
+        "AGI +2，暴擊率 +4%"
+      ]
+    },
+    "98008": {
+      "name": "闇●巫師卡片",
+      "image": "cards/98008.png",
+      "description": [
+        "INT +2，技能冷卻 -5%"
+      ]
+    },
+    "98009": {
+      "name": "闇●騎士卡片",
+      "image": "cards/98009.png",
+      "description": [
+        "VIT +2，護甲 +2"
+      ]
+    },
+    "98010": {
+      "name": "闇●祭司卡片",
+      "image": "cards/98010.png",
+      "description": [
+        "VIT +2，每秒恢復 2 HP"
+      ]
+    },
+    "98011": {
+      "name": "闇●鐵匠卡片",
+      "image": "cards/98011.png",
+      "description": [
+        "STR +2，傷害 +5%"
+      ]
+    },
+    "98012": {
+      "name": "闇●獵人卡片",
+      "image": "cards/98012.png",
+      "description": [
+        "DEX +2，射程 +8%"
+      ]
+    },
+    "4378": {
+      "name": "俄希托斯卡片",
+      "image": "cards/4378.png",
+      "description": [
+        "最大 HP +8%"
+      ]
+    },
+    "4379": {
+      "name": "灰俄希托斯卡片",
+      "image": "cards/4379.png",
+      "description": [
+        "冷卻縮減 +3%"
+      ]
+    },
+    "4380": {
+      "name": "紅貝勒斯卡片",
+      "image": "cards/4380.png",
+      "description": [
+        "火柱攻擊與隕石術傷害 +8%"
+      ]
+    },
+    "4381": {
+      "name": "綠貝勒斯卡片",
+      "image": "cards/4381.png",
+      "description": [
+        "VIT +1，最大 HP +5%"
+      ]
+    },
+    "4382": {
+      "name": "黃諾博斯卡片",
+      "image": "cards/4382.png",
+      "description": [
+        "最大 HP +60，每秒回復 1 HP"
+      ]
+    },
+    "4383": {
+      "name": "諾博斯卡片",
+      "image": "cards/4383.png",
+      "description": [
+        "受物理攻擊時 5% 機率致盲敵人 3 秒"
+      ]
+    },
+    "4384": {
+      "name": "三頭龍卡片",
+      "image": "cards/4384.png",
+      "description": [
+        "8% 機率抵銷魔法傷害"
+      ]
+    },
+    "4385": {
+      "name": "龍蛋卡片",
+      "image": "cards/4385.png",
+      "description": [
+        "龍族經驗 +10%"
+      ]
+    },
+    "4386": {
+      "name": "迪塔勒泰晤勒斯卡片",
+      "image": "cards/4386.png",
+      "description": [
+        "魔法減傷 10%，5% 機率免疫魔法 2 秒"
       ]
     }
   },
@@ -18567,6 +19198,14 @@
     "tex_kobold_sword": "fxtex/tex_kobold_sword.png",
     "tex_goblin_spear": "fxtex/tex_goblin_spear.png",
     "tex_goblin_trident": "fxtex/tex_goblin_trident.png",
-    "tex_silence_mark": "fxtex/tex_silence_mark.png"
+    "tex_silence_mark": "fxtex/tex_silence_mark.png",
+    "tex_fury_ring_red": "fxtex/tex_fury_ring_red.png",
+    "tex_fury_current": "fxtex/tex_fury_current.png",
+    "tex_fury_super1": "fxtex/tex_fury_super1.png",
+    "tex_fury_super2": "fxtex/tex_fury_super2.png",
+    "tex_fury_super3": "fxtex/tex_fury_super3.png",
+    "tex_fury_super4": "fxtex/tex_fury_super4.png",
+    "tex_fury_super5": "fxtex/tex_fury_super5.png",
+    "tex_prison_chain": "fxtex/tex_prison_chain.png"
   }
 }

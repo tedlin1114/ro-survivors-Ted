@@ -352,6 +352,13 @@ export const STAGE_BASE_HP_MULT = Object.freeze({
   orc_village: 1.85,
   labyrinth: 1.85,
   glast_heim: 1.85,
+  geffen_dungeon: 1.55,
+  clock_tower: 1.60,
+  biolab_b1: 1.625,
+  gl_knt01: 1.65,
+  gl_prison1: 1.70,
+  abyss_03: 1.75,
+  in_sphinx5: 1.75,
   endless: 1.75,
 });
 

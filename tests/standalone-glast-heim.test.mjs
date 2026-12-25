@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { GLAST_HEIM_WAVES, GLAST_HEIM_MOB_LEVELS, GLAST_HEIM_BOSS_LEVELS } from "../ro-survivors-frontend-2026-12-02/standalone-glast-heim.js";
+import { GLAST_HEIM_WAVES, GLAST_HEIM_MOB_LEVELS, GLAST_HEIM_MINI_STATS } from "../ro-survivors-frontend-2026-12-02/standalone-glast-heim.js";
 
 const assets = new URL("../ro-survivors-frontend-2026-12-02/assets/", import.meta.url);
 const json = path => JSON.parse(readFileSync(new URL(path, assets)));
@@ -21,7 +21,7 @@ test("Glast Heim follows Labyrinth Forest and unlocks after Baphomet at GS 460",
   const ids = [...main.matchAll(/\{id:"([a-z_0-9]+)",name:"[^"]+",place:/g)].map(match => match[1]);
   assert.equal(ids[ids.indexOf("labyrinth") + 1], "glast_heim");
   assert.match(main, /\{id:"glast_heim",name:"Castillo de Glast Heim",place:"Al noroeste de Geffen",levels:"52–56",tier:3,gsMin:460,\.\.\.sn\("glast_heim"\)\}/);
-  assert.match(data, /bosses:\[\{t:180,id:"abysmal_knight"\},\{t:360,id:"skeleton_general"\},\{t:540,id:"dark_lord"\}\]/);
+  assert.match(data, /bosses:\[\{t:180,id:"skeleton_general"\},\{t:360,id:"abysmal_knight"\},\{t:540,id:"dark_lord"\}\]/);
 });
 
 test("every shipped Glast Heim output is covered by the client import provenance", () => {
@@ -63,7 +63,7 @@ test("Glast Heim plays on the native Churchyard with the client's Glast Heim BGM
   assert.equal(manifest.bgm.glast_heim, "bgm/glast_heim.mp3");
   const bgm = read(manifest.bgm.glast_heim);
   assert.ok(provenance.sources.some(source => source.file === "extracted/app/BGM/40.mp3" && source.sha256 === sha(bgm)));
-  assert.match(data, /glast_heim:\{map:"gl_chyard",bgm:"glast_heim",waves:glO,mobLevels:GLAST_HEIM_MOB_LEVELS,runLength:720,enemyLevels:GLAST_HEIM_BOSS_LEVELS,mobExp:1\.78,jobCap:50,jobExp:3\.8,bosses:/);
+  assert.match(data, /glast_heim:\{map:"gl_chyard",bgm:"glast_heim",waves:glO,mobLevels:GLAST_HEIM_MOB_LEVELS,runLength:720,bossStats:GLAST_HEIM_MINI_STATS,mobExp:1\.78,jobCap:50,jobExp:3\.8,bosses:/);
   assert.match(data, /glO=GLAST_HEIM_WAVES,/);
   assert.doesNotMatch(data, /mood:"ruin"/);
   assert.doesNotMatch(main, /ruinMood/);
@@ -109,7 +109,10 @@ test("every Glast Heim regular has a sprite and counts as a Lv 52–56 monster f
     const sprite = data.match(new RegExp(`Q\\(\\{id:"${id}",[^}]*?sprite:"([a-z_0-9]+)"`))?.[1] ?? id;
     assert.ok(manifest.sprites[sprite], `${id} uses missing sprite ${sprite}`);
   }
-  assert.deepEqual(GLAST_HEIM_BOSS_LEVELS, { abysmal_knight: 54, skeleton_general: 55 });
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(GLAST_HEIM_MINI_STATS).map(([id, v]) => [id, v.level])),
+    { skeleton_general: 54, abysmal_knight: 55 }
+  );
   assert.match(data, /Q\(\{id:"dark_lord",name:"Dark Lord",level:56,/);
   // Other stages keep the shared monster levels.
   assert.match(data, /Q\(\{id:"skeleton",name:"Skeleton",level:26,/);

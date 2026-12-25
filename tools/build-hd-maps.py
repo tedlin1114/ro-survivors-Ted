@@ -34,11 +34,21 @@ PITCH_OVERRIDES = {
 }
 
 
-def find_upscayl_bin() -> Path:
+def find_upscayl_bin() -> Path | None:
     found = list(Path("/tmp/upscayl-bin").rglob("upscayl-bin"))
-    if not found:
-        raise FileNotFoundError("upscayl-bin not found under /tmp/upscayl-bin")
-    return found[0]
+    return found[0] if found else None
+
+
+def run_lanczos_fallback_batch(in_dir: Path, out_dir: Path):
+    """Fallback 4x upscale via Pillow Lanczos + mild unsharp mask when upscayl-bin is unavailable."""
+    from PIL import ImageFilter
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for png in sorted(in_dir.glob("*.png")):
+        im = Image.open(png).convert("RGB")
+        up = im.resize((im.width * 4, im.height * 4), Image.Resampling.LANCZOS)
+        up = up.filter(ImageFilter.UnsharpMask(radius=1.2, percent=65, threshold=2))
+        up.save(out_dir / png.name, "PNG")
 
 
 def detect_tile_pitch(map_name: str, arr: np.ndarray) -> int:
@@ -254,8 +264,11 @@ def main():
             c_in.mkdir()
             for _, (job_name, _, _) in batch:
                 (in_dir / job_name).rename(c_in / job_name)
-            print(f"GPU batch {start + 1}..{start + len(batch)} / {len(job_items)} ...", flush=True)
-            run_esrgan_batch(upscayl_bin, c_in, c_out)
+            print(f"Batch {start + 1}..{start + len(batch)} / {len(job_items)} ({'GPU' if upscayl_bin else 'Lanczos fallback'}) ...", flush=True)
+            if upscayl_bin:
+                run_esrgan_batch(upscayl_bin, c_in, c_out)
+            else:
+                run_lanczos_fallback_batch(c_in, c_out)
             out_dir.mkdir(exist_ok=True)
             for _, (job_name, _, _) in batch:
                 (c_out / job_name).rename(out_dir / job_name)

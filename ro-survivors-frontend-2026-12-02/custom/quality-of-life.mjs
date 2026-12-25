@@ -192,7 +192,7 @@ export const TedQol = {
   filter(game,kind,quality,special=false){return shouldFilterGear(game,kind,quality,prefs.minimum,special);},
   reveal(game,drop){
     if(!api || game?.coop || !(['gear','card'].includes(drop.kind)||developer?.active(game)&&drop.kind==='egg') || !(prefs.compact || developer?.active(game)))return false;
-    message(`${drop.kind==='card'?'獲得卡片':drop.kind==='egg'?'獲得寵物蛋':'獲得裝備'}：${api.dropName(drop)}${drop.quality>=0?' · '+QUALITIES[drop.quality]:''}`,drop.kind==='card'||drop.quality>=4);
+    message(`${drop.kind==='card'?'獲得卡片':drop.kind==='egg'?'獲得寵物蛋':'獲得裝備'}：${api.dropName(drop)}${QUALITIES[drop.quality]?' · '+QUALITIES[drop.quality]:''}`,drop.kind==='card'||drop.quality>=4);
     if(game.state==='reveal')game.state='playing';return true;
   },
   tick(game){developer?.tick(game);},
