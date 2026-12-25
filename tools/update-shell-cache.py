@@ -66,8 +66,12 @@ entries = [[name, (root / name).stat().st_size] for name in names]
 encoded = base64.b64encode(json.dumps(entries, separators=(',', ':')).encode()).decode()
 source = source[:match.start(1)] + encoded + source[match.end(1):]
 digest = hashlib.sha256()
+hashes = {}
 for name in names:
-    digest.update((root / name).read_bytes())
+    content = (root / name).read_bytes()
+    digest.update(content)
+    hashes[name] = base64.b64encode(hashlib.sha256(content).digest()).decode()
+source = re.sub(r"^const SHELL_HASHES = .*;$", "const SHELL_HASHES = " + json.dumps(hashes, separators=(',', ':')) + ";", source, flags=re.M)
 source = re.sub(r"const SHELL = '[^']+';", f"const SHELL = 'ro-shell-{digest.hexdigest()[:12]}';", source)
 worker.write_text(source)
 print(f'Updated shell cache: {digest.hexdigest()[:12]} ({len(names)} files; developer autoplay excluded)')
