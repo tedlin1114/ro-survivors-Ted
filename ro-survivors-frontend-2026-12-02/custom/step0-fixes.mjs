@@ -285,6 +285,7 @@ export function clearStaleRunBanners() {
 // cleanly inside a 2-row 390px dock without needing horizontal dragging.
 const MOBILE_LOBBY_LABELS = Object.freeze({
   'lobby-char': ['🎒', '角色'],
+  'lobby-events': ['🎁', '活動'],
   'lobby-seed': ['🌱', '種子'],
   'lobby-trial': ['🗼', '試煉'],
   'lobby-friends': ['👥', '好友'],
@@ -354,6 +355,7 @@ export const STAGE_BASE_HP_MULT = Object.freeze({
   glast_heim: 1.85,
   geffen_dungeon: 1.55,
   clock_tower: 1.60,
+  ted_winter: 1.65,
   biolab_b1: 1.625,
   gl_knt01: 1.65,
   gl_prison1: 1.70,

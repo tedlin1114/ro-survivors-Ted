@@ -659,6 +659,7 @@ export function initCloudSync(api, modal, notify) {
 
   return {
     open: openModal,
+    canRefine: () => !session || (navigator.onLine && !mutating && !conflictRow && ["synced","dirty","syncing"].includes(status) && loadCloudSession(localStorage)?.userId===session.userId),
     syncNow: () => pushNow({ force: false }),
   };
 }

@@ -6,6 +6,8 @@ import { initCloudSync } from './cloud-sync.mjs';
 import { initOnlineSocial } from './online-social.mjs';
 import { mountFloatingChat } from './floating-chat.mjs';
 
+import {showActivities,showRefine,reportPractice} from './winter-lab.mjs';
+let cloudState;
 let api, developer = null, onlineSocial = null;
 const prefsKey = 'ro-survivors-ted.qol.v1';
 let prefs = { minimum: 0, compact: true };
@@ -145,7 +147,7 @@ export const TedQol = {
     const feed=el('div'); feed.id='ted-loot-feed'; feed.setAttribute('aria-live','polite'); feed.setAttribute('aria-label','取得物品'); document.body.append(feed);
     mountButton($('sp-top'),'ted-backup-home','存檔備份',backups);
     mountButton($('lobby-actions'),'ted-backup-lobby','存檔備份',backups);
-    const cloud = initCloudSync(api, modal, message);
+    const cloud = cloudState = initCloudSync(api, modal, message);
     onlineSocial = initOnlineSocial(api, modal, message, cloud);
     const controls=el('div',null,'ted-run-controls'); $('timer-box').append(controls);
     const filter=button('',()=>{prefs.minimum=(prefs.minimum+1)%5;persist();render();});
@@ -175,7 +177,9 @@ export const TedQol = {
     mountButton($('shop-sell'),'ted-sell','一鍵販賣',()=>batchSale(id,refresh));
     mountButton($('shop-sell'),'ted-card-workshop-shop','卡片回收／合成',()=>{ready();openCardWorkshop(api,modal,message,refresh);});
   },
-  smith(id,refresh){
+  activities(actions,enabled){showActivities(modal,api,actions,enabled)},
+  practiceReport(game,skills,leave){reportPractice(modal,game,skills,leave)},
+  smith(id,refresh,smith){
     if(!api?.offline())return;
     const smithBody = $('smith')?.querySelector('.smith-body');
     let bar = $('ted-smith-bar');
@@ -185,6 +189,7 @@ export const TedQol = {
       smithBody.parentNode.insertBefore(bar, smithBody);
     }
     if(bar){
+      mountButton(bar,'ted-chain','連續精煉',()=>{ready();showRefine(modal,api,smith,()=>cloudState.canRefine())});
       mountButton(bar,'ted-reroll','詞條洗鍊',()=>{ready();openAffixReroll(api,id,modal,message,refresh);});
       mountButton(bar,'ted-star','裝備升星 ★',()=>{ready();openStarUpgrade(api,id,modal,message,refresh);});
     }

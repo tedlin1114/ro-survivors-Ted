@@ -2377,7 +2377,8 @@
     "lhz_dun01": "maps/c_tower2/lab.json",
     "abyss_lake": "maps/byalan_field/abyss.json",
     "abyss_lake_2": "maps/payon_cave/abyss.json",
-    "abyss_lake_3": "maps/gef_dun01/abyss.json"
+    "abyss_lake_3": "maps/gef_dun01/abyss.json",
+    "ted_snow": "maps/festival/winter.json"
   },
   "characters": {
     "bodies": {
@@ -14890,6 +14891,83 @@
       "image": "cards/4386.png",
       "description": [
         "魔法減傷 10%，5% 機率免疫魔法 2 秒"
+      ]
+    },
+    "98101": {
+      "name": "雪糖波利卡片",
+      "image": "cards/98101.png",
+      "description": [
+        "HP +4%"
+      ]
+    },
+    "98102": {
+      "name": "棉花糖兔卡片",
+      "image": "cards/98102.png",
+      "description": [
+        "AGI +3"
+      ]
+    },
+    "98103": {
+      "name": "霜狼卡片",
+      "image": "cards/98103.png",
+      "description": [
+        "暴擊 +4%"
+      ]
+    },
+    "98104": {
+      "name": "薑餅守衛卡片",
+      "image": "cards/98104.png",
+      "description": [
+        "護甲 +2"
+      ]
+    },
+    "98105": {
+      "name": "雪兔王卡片",
+      "image": "cards/98105.png",
+      "description": [
+        "DEX +3"
+      ]
+    },
+    "98106": {
+      "name": "糖霜樂師卡片",
+      "image": "cards/98106.png",
+      "description": [
+        "每秒恢復 2 HP"
+      ]
+    },
+    "98107": {
+      "name": "冬夜幽靈卡片",
+      "image": "cards/98107.png",
+      "description": [
+        "INT +3"
+      ]
+    },
+    "98108": {
+      "name": "雪球隊長卡片",
+      "image": "cards/98108.png",
+      "description": [
+        "STR +3"
+      ]
+    },
+    "98109": {
+      "name": "星夜魔使卡片",
+      "image": "cards/98109.png",
+      "description": [
+        "VIT +3"
+      ]
+    },
+    "98110": {
+      "name": "冰暴騎士卡片",
+      "image": "cards/98110.png",
+      "description": [
+        "冷卻縮減 +5%"
+      ]
+    },
+    "98111": {
+      "name": "卡崙卡片",
+      "image": "cards/98111.png",
+      "description": [
+        "傷害 +6%"
       ]
     }
   },

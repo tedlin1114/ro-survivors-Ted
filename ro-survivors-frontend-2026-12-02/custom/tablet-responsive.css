@@ -206,7 +206,7 @@ html.touch:not([style*="--ui"]) {
     width: min(820px, calc(100vw - 24px)) !important;
     max-width: calc(100vw - 24px) !important;
     display: grid !important;
-    grid-template-columns: repeat(9, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(10, minmax(0, 1fr)) !important;
     gap: 5px !important;
     padding: 6px 8px !important;
     border-radius: 14px;

@@ -50,6 +50,8 @@ for name in [
     'standalone-clock-tower.js',
     'standalone-sphinx.js',
     'standalone-biolab.js',
+    'custom/winter-lab.mjs',
+    'standalone-winter.js',
     'standalone-abyss.js',
     'standalone-clock-tower-cards.js',
 ]:
