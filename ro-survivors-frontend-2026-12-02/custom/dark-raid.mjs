@@ -5,7 +5,9 @@ import {resolveCloudConfig} from './cloud-sync-core.mjs';
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>b.toString(16).padStart(2,'0')).join('');
 const laneName=['左','中','右'];
 const skillName=m=>m.tank||m.job==='swordsman'?'挑釁':m.job==='acolyte'||m.job==='merchant'?'同路治療':'爆發';
-export function openDarkRaid(hero,gear,portrait){
+export function openDarkRaid(hero,gear,portrait,mode=null){
+ const abyss=mode!==null;
+ const title=abyss?'深淵湖 ・ '+['簡單','標準','困難','噩夢'][mode]:'黑暗之王';
  const el=document.createElement('dialog');
  el.id='dark-raid';
  document.body.append(el);
@@ -25,10 +27,11 @@ export function openDarkRaid(hero,gear,portrait){
  el.onclose=()=>{closed=true;send(host?'close':'leave',me.id);disconnect();el.remove()};
  el.onkeydown=e=>e.stopPropagation();
  el.innerHTML='<header><b>黑暗之王　大型遠征</b><button>離開</button></header><main></main><footer role="status"></footer>';
+ q('header b').textContent=title+'　大型遠征';
  q('header button').onclick=()=>el.close();
  const note=text=>q('footer').textContent=text;
  function setup(){
-  q('main').innerHTML=`<section class="raid-intro"><b>5 分鐘　·　固定 1 倍　·　1–5 人</b>
+  q('main').innerHTML=`<section class="raid-intro"><b>${abyss?"三層龍群與頭目":"5 分鐘"}　·　固定 1 倍　·　1–5 人</b>
    <div>自動攻擊，點選路線閃避暗焰。重擊與震波請防禦，護盾出現後 10 秒內擊破。測試戰不存檔、不發獎。</div></section>
    <fieldset><legend>配置 10 張升級卡</legend><div class="raid-cards"></div>
    <label><input type="checkbox"> 坦克姿態　傷害 −20%　承傷 −15%　仇恨 ×5</label></fieldset>
@@ -64,7 +67,7 @@ export function openDarkRaid(hero,gear,portrait){
   for(const p of roster){
    const li=document.createElement('li');li.textContent=p.name+' ・ '+skillName(p)+(p.id===me.id?' （你）':'');q('ol').append(li);
   }
-  note(host?'將房號交給好友，隊員加入即為準備完成。':'等候隊長出發，請保持此頁開啟。');
+  note(host?'將房號交給好友，隊員加入即為準備完成。':'等候隊長出發，難度依隊長設定，請保持此頁開啟。');
  }
  function fail(message){
   disconnect();
@@ -80,11 +83,11 @@ export function openDarkRaid(hero,gear,portrait){
     if(!roster.some(x=>x.id===data.id))roster.push(member(data));
     refresh();send('roster',roster);
    }
-   if(type==='leave'){
-    if(game){const m=game.team.find(m=>m.id===data);if(m)m.hp=0}
+   if(type==='leave'&&data!==me.id){
+    if(game){const m=game.team.find(m=>m.id===data);if(m){m.hp=0;m.left=true}}
     else{roster=roster.filter(m=>m.id!==data||m.id===me.id);refresh();send('roster',roster)}
    }
-   if(type==='ping')seen.set(data,Date.now());
+   if(type==='ping'&&seen.has(data))seen.set(data,Date.now());
    if(type==='act'&&data&&data.id!==me.id)action(game,data.id,data.key);
    return;
   }
@@ -111,7 +114,7 @@ export function openDarkRaid(hero,gear,portrait){
    const {createClient}=await import('../vendor/supabase-client.js');
    if(closed)return;
    client=createClient(cfg.supabaseUrl,cfg.supabaseAnonKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
-   const link=channel=client.channel('dark-raid-'+code,{config:{broadcast:{self:false}}});
+   const link=channel=client.channel((abyss?'dragon-raid-':'dark-raid-')+code,{config:{broadcast:{self:false}}});
    link.on('broadcast',{event:'raid'},({payload})=>{if(link===channel&&payload)receive(payload)});
    link.subscribe(status=>{
     if(closed||channel!==link)return;
@@ -126,13 +129,15 @@ export function openDarkRaid(hero,gear,portrait){
      }else if(!game){
       roster=roster.filter(m=>m.id===me.id||Date.now()-seen.get(m.id)<18000);
       refresh();send('roster',roster);
+     }else{
+      for(const m of game.team)if(m.id!==me.id&&Date.now()-seen.get(m.id)>20000){m.hp=0;m.left=true}
      }
     },5000);
    });
   }catch{fail('無法連線，請改用單人出發。')}
  }
  function begin(){
-  game=createRaid(roster);arena();paint();send('state',game);
+  game=createRaid(roster,mode);arena();paint();send('state',game);
   timer=setInterval(()=>{
    if(!room&&document.hidden)return;
    stepRaid(game);paint();send('state',game);
@@ -147,20 +152,25 @@ export function openDarkRaid(hero,gear,portrait){
   q('main').innerHTML=`<div class="raid-battle"><section class="raid-field"><div class="raid-boss"><img alt=""><div><b></b><progress max="2000000"></progress></div></div>
    <strong></strong><nav><button>左</button><button>中</button><button>右</button></nav></section><aside></aside></div>
    <div class="raid-controls"><button>防禦</button><button>主動技</button><button>同路救援</button></div>`;
-  if(portrait)q('img').src=portrait;
+  if(!abyss&&portrait)q('img').src=portrait;
   q('nav').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>issue(i));
   q('.raid-controls').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>issue(['guard','skill','rescue'][i]));
  }
  function paint(){
   const g=game,m=g.team.find(p=>p.id===me.id),c=g.cast,aggro=leader(g);
-  q('.raid-boss b').textContent='黑暗之王　'+g.hp.toLocaleString()+'　'+(300-g.time)+' 秒';
+  if(abyss){
+   q('header b').textContent='深淵湖 ・ '+['簡單','標準','困難','噩夢'][g.mode];
+   q('progress').max=g.maxHp;
+   if(portrait[g.floor])q('img').src=portrait[g.floor];
+  }
+  q('.raid-boss b').textContent=(g.title||'黑暗之王')+'　'+g.hp.toLocaleString()+'　'+((g.limit??300)-g.time)+' 秒';
   q('progress').value=g.hp;
   const target=g.team.find(p=>p.id===c?.id);
   q('strong').textContent=g.result||(g.shield?'護盾 '+g.shield+' ・ 剩 '+(g.deadline-g.time)+' 秒':c?
    c.kind+' '+(c.kind==='重擊'?target?.name:c.kind==='震波'?'全隊':laneName[c.lane]+'路')+' ・ '+(c.end-g.time)+' 秒':g.log);
   q('aside').replaceChildren();
   q('nav').querySelectorAll('button').forEach((b,i)=>{
-   b.classList.toggle('aim',c?.kind==='暗焰'&&c.lane===i);
+   b.classList.toggle('aim',['暗焰','瞬移追擊'].includes(c?.kind)&&c.lane===i);
    b.classList.toggle('here',m.lane===i);
    b.textContent=laneName[i]+'路';
    for(const p of g.team.filter(p=>p.lane===i)){
@@ -170,14 +180,14 @@ export function openDarkRaid(hero,gear,portrait){
   });
   for(const p of g.team){
    const div=document.createElement('div');
-   div.textContent=(aggro===p?'◆ ':'')+(p===m?'你':p.name)+' '+laneName[p.lane]+' '+(p.hp?p.hp+' HP':'倒地');
+   div.textContent=(aggro===p?'◆ ':'')+(p===m?'你':p.name)+' '+laneName[p.lane]+' '+(p.left?'離線':p.hp?p.hp+' HP':'倒地');
    div.style.backgroundSize=(100*p.hp/p.max)+'% 100%';q('aside').append(div);
   }
   const [guard,skill,rescue]=q('.raid-controls').querySelectorAll('button');
   guard.disabled=!m.hp||!!m.guard&&m.guard+3>g.time;
   guard.textContent=m.guard>g.time?'防禦中':guard.disabled&&m.hp?'冷卻 '+(m.guard+3-g.time):'防禦';
   skill.disabled=!m.hp||m.skill>g.time;skill.textContent=skillName(m)+(m.skill>g.time?' '+(m.skill-g.time):'');
-  rescue.disabled=!m.hp||!g.team.some(p=>!p.hp&&p.lane===m.lane);rescue.textContent=m.rescue?'救援 '+m.rescue:'同路救援';
+  rescue.disabled=!m.hp||!g.team.some(p=>!p.hp&&!p.left&&p.lane===m.lane);rescue.textContent=m.rescue?'救援 '+m.rescue:'同路救援';
   note('◆ 仇恨目標　個人傷害 '+m.damage.toLocaleString()+'　'+(m.hp?'':'等待救援'));
   if(g.result){
    q('.raid-controls').hidden=true;

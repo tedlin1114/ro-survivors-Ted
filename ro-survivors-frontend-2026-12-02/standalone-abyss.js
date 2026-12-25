@@ -103,3 +103,16 @@ export function absorbDragonHit(game,boss,amount){
   }
   return amount-absorbed;
 }
+
+// Ratios relative to the current solo balance. Standard is the old baseline.
+export const abyssModes=[
+ {name:'簡單',mob:5/8.2,boss:8/13.4,attack:.8,drop:1},
+ {name:'標準',mob:1,boss:1,attack:1,drop:2},
+ {name:'困難',mob:11.6/8.2,boss:18.8/13.4,attack:1.28,drop:3},
+ {name:'噩夢',mob:16.5/8.2,boss:26.7/13.4,attack:1.68,drop:5}
+];
+export function abyssProfile(index){
+ const mode=abyssModes[index]??abyssModes[1];
+ return {...mode,nightmare:mode===abyssModes[3],
+  bossHp:Object.fromEntries(DRAGONS.filter(m=>m.boss).map(m=>[m.id,m.hp*mode.boss/mode.mob]))};
+}

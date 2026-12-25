@@ -20,3 +20,9 @@
 #album span{padding:5px;border-radius:7px;background:#493447;text-align:center;overflow-wrap:anywhere}
 #album img{display:block;height:32px;margin:auto}
 #album .locked{opacity:.55}
+#maya main:has(.maya-field) svg{height:26%}
+#maya nav.maya-field{inset:27% 3% 3%;touch-action:none;cursor:crosshair;border:1px solid #f9c68166;border-radius:15px;background:radial-gradient(ellipse,#9d663a88,#42203198),repeating-radial-gradient(ellipse,#f5b35824 0 1px,transparent 2px 24px)}
+#maya .maya-field img,#maya .maya-field i{bottom:auto;transform:translate(-50%,-50%)}
+#maya .maya-field img{width:19%;height:32%;image-rendering:pixelated}
+#maya .maya-field i{width:38%;height:38%;box-sizing:border-box;box-shadow:0 0 12px #f33,inset 0 0 18px #ff6030}
+#maya .maya-field i:after{content:"";display:block;width:100%;height:100%;border-radius:50%;transform:scale(var(--charge));background:#ffcb65b0}
