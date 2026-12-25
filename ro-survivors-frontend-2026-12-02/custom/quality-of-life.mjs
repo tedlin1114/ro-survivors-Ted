@@ -1,3 +1,5 @@
+import {openGrowth} from './ascension.mjs';
+import {resolveSet} from './field-tools.mjs';
 import { QUALITIES, equipmentPlan, saleCandidates, shouldFilterGear, makeBackup, validateBackup, restoreBackup, isLocalDeveloper } from './quality-of-life-core.mjs';
 import { openCardWorkshop, openStarUpgrade, openAffixReroll } from './progression.mjs';
 import { mountSetSummary, mountNgSelector, syncNgHudBadge, handleNgRunEnd } from './sets-ng.mjs';
@@ -10,8 +12,8 @@ import {showActivities,showRefine,reportPractice} from './winter-lab.mjs';
 let cloudState;
 let api, developer = null, onlineSocial = null;
 const prefsKey = 'ro-survivors-ted.qol.v1';
-let prefs = { minimum: 0, compact: true };
-try { const saved = JSON.parse(localStorage.getItem(prefsKey)); if (saved) prefs = { minimum: [0,1,2,3,4].includes(saved.minimum) ? saved.minimum : 0, compact: saved.compact !== false }; } catch {}
+let prefs = { mode:'auto', minimum: 0, compact: true };
+try { const saved = JSON.parse(localStorage.getItem(prefsKey)); if (saved) prefs = { mode:['eco','auto','normal'].includes(saved.mode)?saved.mode:'auto', minimum: [0,1,2,3,4].includes(saved.minimum) ? saved.minimum : 0, compact: saved.compact !== false }; } catch {}
 const $ = id => document.getElementById(id);
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -51,6 +53,81 @@ function mountButton(parent, id, text, action) {
   let b = $(id); if (!b) { b = button(text, handle(action)); b.id = id; parent?.prepend(b); }
   b.onclick = handle(action); return b;
 }
+function loadouts(id, refresh) {
+  ready();
+  const {dialog,body} = modal('裝備配置與保護');
+  const hero = api.character(id);
+  const feedback = el('p','');
+  feedback.setAttribute('role','status');
+  body.append(feedback);
+  function attempt(fn) {
+    return () => {
+      try {ready(); fn(api.character(id));}
+      catch (error) {feedback.textContent=error.message;}
+    };
+  }
+  for (let i=0;i<3;i++) {
+    const preset=hero.gearSets?.[i];
+    const row=el('div',null,'ted-set-line');
+    const save=button(preset?'覆寫':'儲存',attempt(current=>{
+      if (!Object.values(current.equipped).some(Boolean)) throw Error('請先穿上裝備。');
+      if (preset && !confirm('覆寫這組裝備配置？')) return;
+      api.saveSet(id,i,current.equipped);
+      dialog.close();loadouts(id,refresh);
+    }));
+    row.append(el('b','配置 '+(i+1)),save);
+    if (preset) {
+      row.append(button('套用',attempt(current=>{
+        const equipped=resolveSet(current,preset,api);
+        api.saveEquipment(id,equipped);dialog.close();refresh();message('已切換配置 '+(i+1));
+      })));
+      const names=Object.values(preset).filter(Boolean).map(uid=>{
+        const item=hero.inventory.find(v=>v.uid===uid);
+        return item?api.itemName(item):'缺少裝備';
+      });
+      row.append(el('small',names.join('、')));
+    }
+    body.append(row);
+  }
+  body.append(el('p','配置只記錄穿戴欄位。請將要保留的裝備上鎖，以免販賣或贈送。'));
+  const search=el('input'),list=el('div',null,'ted-lock-list');
+  search.placeholder='搜尋背包裝備';
+  const items=hero.inventory.filter(i=>!i.owner||i.owner===id);
+  let page=0;
+  function draw(){
+    list.replaceChildren();
+    const rows=items.filter(i=>api.itemName(i).toLowerCase().includes(search.value.trim().toLowerCase()));
+    if(!rows.length) list.append(el('p','沒有符合的裝備'));
+    for(const item of rows.slice(page*15,page*15+15)){
+      const row=el('div',null,'ted-set-line');
+      const lock=button(item.safe?'🔒 解鎖':'上鎖',attempt(()=>{
+        const account=api.account(), live=account.inventory.find(v=>v.uid===item.uid);
+        if(!live||Boolean(live.safe)!==Boolean(item.safe)) throw Error('裝備已變動，請重新開啟。');
+        live.safe=!live.safe;
+        api.saveAccount(account);
+        item.safe=live.safe;
+        lock.textContent=item.safe?'🔒 解鎖':'上鎖';
+        refresh();
+      }));
+      row.append(lock,el('span',api.itemName(item)+' · '+QUALITIES[item.quality??0]+' +'+(item.refine||0)));
+      list.append(row);
+    }
+    if(page) list.append(button('上一頁',()=>{page--;draw()}));
+    if((page+1)*15<rows.length) list.append(button('下一頁',()=>{page++;draw()}));
+    list.scrollTop=0;
+  }
+  search.oninput=()=>{page=0;draw()};
+  body.append(search,list);
+  draw();
+  const auto=button('',attempt(current=>{
+    if(current.autoRecycle!==true&&!confirm('一般單人戰鬥結算時，將新取得、沒有詞條的普通小怪裝備分解成初階精煉礦，每件 1 個。無法復原，確定開啟？'))return;
+    api.setRecycle(id,current.autoRecycle!==true);
+    hero.autoRecycle=current.autoRecycle!==true;label();
+  }));
+  function label(){auto.textContent='自動分解普通掉落：'+(hero.autoRecycle===true?'開':'關')}
+  label();body.append(auto,el('small',' 僅限單人新掉落，已被品質篩選排除的物品不會取得礦石。'));
+}
+
 function previewEquipment(id, refresh) {
   ready();
   const char = api.character(id); if (!char) return;
@@ -78,7 +155,7 @@ function batchSale(owner, refresh) {
   const selected = new Set([0, 1, 2]);
   const summary = el('p'), list = el('ul'), error = el('p', '', 'ted-error'); error.setAttribute('role','alert');
   const keep = el('input'); keep.type = 'checkbox'; keep.checked = true;
-  const keepLabel = el('label'); keepLabel.append(keep, document.createTextNode('保留已精煉、插卡或鑲寶石的裝備'));
+  const keepLabel = el('label'); keepLabel.append(keep, document.createTextNode('保留附魔、升星、精煉、插卡或鑲寶石的裝備'));
   let candidates = [], signature = '', confirmed = false;
   const confirm = button('預覽販賣', () => {
     try {
@@ -141,9 +218,39 @@ function backups() {
   };
 }
 export const TedQol = {
+  mode:()=>prefs.mode,
+  warn(game, source, shape, duration){
+    if (!source.def?.boss || game!==api?.game() || game.time < game.nextAlert) return;
+    game.nextAlert=game.time+1;
+    const cue=shape.kind==='circle'?'離開圓圈':shape.kind==='cone'?'避開扇形':'離開預警區';
+    const banner=el('div',null,'ted-drop important');
+    $('ted-loot-feed').prepend(banner);
+    const label='⚠ '+source.def.name+' · '+cue+' · ';
+    let last;
+    const update=left=>{
+      if(left<=0 || source.dead || source.removed || game!==api.game())return banner.remove();
+      const tenths=Math.ceil(left/100);
+      if(last!==tenths)banner.textContent=label+(tenths/10).toFixed(1)+' 秒';
+      last=tenths;
+    };
+    update(duration);
+    game.alertNodes??=new Set();
+    for(const node of game.alertNodes)if(!node.isConnected)game.alertNodes.delete(node);
+    game.alertNodes.add(banner);
+    return update;
+  },
   init(adapter) {
     mountFloatingChat($('chat-toggle'));
     api=adapter;
+    const modes={auto:'自動',eco:'省電',normal:'原設定'};
+    const performanceButton=button('',()=>{
+      prefs.mode=({auto:'eco',eco:'normal',normal:'auto'})[prefs.mode];
+      persist();labelMode();
+    });
+    function labelMode(){performanceButton.textContent='效能：'+modes[prefs.mode]}
+    labelMode();
+    performanceButton.id='ted-performance';
+    $('opt-body')?.after(performanceButton);
     const feed=el('div'); feed.id='ted-loot-feed'; feed.setAttribute('aria-live','polite'); feed.setAttribute('aria-label','取得物品'); document.body.append(feed);
     mountButton($('sp-top'),'ted-backup-home','存檔備份',backups);
     mountButton($('lobby-actions'),'ted-backup-lobby','存檔備份',backups);
@@ -159,7 +266,11 @@ export const TedQol = {
   character(id,refresh){
     if(!api?.offline())return;
     const sync=()=>{refresh();mountSetSummary(api,id,modal);mountStatAllocator(api,id,modal,message,sync);};
-    mountButton($('cp-tab-equip'),'ted-equip','一鍵穿裝',()=>previewEquipment(id,sync));
+    let bar=$('ted-gear-tools');
+    if(!bar){bar=el('div');bar.id='ted-gear-tools';$('cp-tab-equip')?.prepend(bar)}
+    mountButton(bar,'ted-loadouts','配置／上鎖',()=>loadouts(id,sync));
+    mountButton(bar,'ted-equip','一鍵穿裝',()=>previewEquipment(id,sync));
+    mountButton(bar,'ted-growth','角色養成',()=>openGrowth(api,id,modal,sync,ready));
     mountSetSummary(api,id,modal);
     mountStatAllocator(api,id,modal,message,sync);
     mountButton($('cp-tab-cards'),'ted-card-workshop','卡片回收／合成',()=>{ready();openCardWorkshop(api,modal,message,sync);});
@@ -168,10 +279,11 @@ export const TedQol = {
     if(api?.offline())mountNgSelector(api,message);
   },
   lobby(){
+    $('ted-loot-feed')?.replaceChildren();
     onlineSocial?.refresh?.();
   },
   ngHud(game){syncNgHudBadge(game);},
-  runEnd(game,win){handleNgRunEnd(api,game,win,message);},
+  runEnd(game,win){game.alertNodes?.forEach(node=>node.remove());handleNgRunEnd(api,game,win,message);},
   shop(id,refresh){
     if(!api?.offline())return;
     mountButton($('shop-sell'),'ted-sell','一鍵販賣',()=>batchSale(id,refresh));
@@ -202,5 +314,5 @@ export const TedQol = {
   },
   tick(game){developer?.tick(game);},
   auto(game){return developer?.active(game)??false;},
-  stop(){developer?.stop();syncNgHudBadge(null);}
+  stop(){api?.game()?.alertNodes?.forEach(node=>node.remove());developer?.stop();syncNgHudBadge(null);}
 };

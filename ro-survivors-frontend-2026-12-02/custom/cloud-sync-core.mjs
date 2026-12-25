@@ -254,7 +254,7 @@ export function createCloudClient(config, fetchImpl = globalThis.fetch.bind(glob
     return { session: fresh, row };
   }
 
-  async function pushSave(session, payload, { expectedRevision = null, force = false } = {}) {
+  async function pushSave(session, payload, { expectedRevision = null, force = false, insertOnly = false } = {}) {
     validateBackup(JSON.stringify(payload));
     const fresh = await ensureFreshSession(session);
     const nextRev = Math.max(1, (expectedRevision ?? fresh.revision ?? 0) + 1);
@@ -266,7 +266,7 @@ export function createCloudClient(config, fetchImpl = globalThis.fetch.bind(glob
         method: 'POST',
         headers: {
           ...authHeaders(fresh.accessToken),
-          Prefer: 'resolution=merge-duplicates,return=representation',
+          Prefer: insertOnly ? 'return=representation' : 'resolution=merge-duplicates,return=representation',
         },
         body: JSON.stringify({
           user_id: fresh.userId,
@@ -330,4 +330,34 @@ export function createCloudClient(config, fetchImpl = globalThis.fetch.bind(glob
     pushSave,
     applyCloudPayload,
   };
+}
+
+export function describeImport(payload) {
+  const { names } = summarizeSavePayload(payload);
+  const account = JSON.parse(payload.entries['ro-survivors.account.v1'] ?? '{}');
+  return `${names.join('、') || '無角色'} · 裝備 ${account.inventory?.length ?? 0} · 卡普拉 ${account.kafra ?? 0}`;
+}
+
+const recoveryKey = id => 'ro-survivors-ted.recovery.v1.' + id;
+export function recoveryPoints(storage, id) {
+  if (!id) return [];
+  const records = JSON.parse(storage.getItem(recoveryKey(id)) || '[]');
+  return records.map(item => ({ time: item.time, payload: validateBackup(JSON.stringify(item.payload)) }));
+}
+
+export function protectImport(storage, id, ...payloads) {
+  if (!id) throw Error('請重新登入');
+  const previous = recoveryPoints(storage, id);
+  const records = [];
+  for (const point of [...payloads.map(payload => ({time: Date.now(), payload})), ...previous]) {
+    if (records.length === 2) break;
+    validateBackup(JSON.stringify(point.payload));
+    const entries = JSON.stringify(point.payload.entries);
+    if (!records.some(item => JSON.stringify(item.payload.entries) === entries)) records.push(point);
+  }
+  try {
+    storage.setItem(recoveryKey(id), JSON.stringify(records));
+  } catch {
+    throw Error('本機空間不足，無法建立還原點，已取消匯入。');
+  }
 }

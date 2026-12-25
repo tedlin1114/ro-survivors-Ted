@@ -182,3 +182,18 @@
 #ted-snow.storm{animation-duration:3s;box-shadow:inset 0 0 80px #b4eeff}
 @keyframes snowfall{to{background-position:130px 730px,-131px 508px}}
 @media(prefers-reduced-motion:reduce){#ted-snow{animation:none}}
+.ted-set-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid #c5d3e8}
+.ted-set-line small{flex:1 0 100%;overflow-wrap:anywhere}
+.ted-lock-list{max-height:28dvh;overflow:auto;touch-action:pan-y;margin:6px 0 12px}
+.ted-battle-report{padding:8px;background:#e4edff;color:#22385f;border-radius:8px;line-height:1.6;font-size:13px}
+.ted-battle-report summary{cursor:pointer;font-weight:bold}
+#ted-performance{margin:6px 0}
+#ted-gear-tools,.ted-growth nav{display:flex;flex-wrap:wrap;gap:5px;padding:5px 0;justify-content:center}
+#ted-gear-tools #ted-equip{margin:0}
+#ted-growth,.ted-growth nav button[aria-pressed=true]{background:#334e80;color:#fff;border-color:#20395e}
+.ted-growth nav{border-bottom:1px solid #adbed8}
+.ted-growth section{overflow:auto;max-height:47dvh;min-height:120px;touch-action:pan-y;padding:4px;overscroll-behavior:contain}
+.ted-growth section h2{font-size:17px;color:#354c74}
+.ted-growth :is(input,select){max-width:100%;border-radius:6px;padding:8px;color:#243755;background:white;border:1px solid #adbed8;font-size:16px;box-sizing:border-box}
+.ted-growth [role=status]{color:#65401f}
+@media(max-height:500px){.ted-growth{padding:8px;max-height:96dvh}.ted-growth h1{font-size:16px;margin:0}.ted-growth section{max-height:45dvh}}

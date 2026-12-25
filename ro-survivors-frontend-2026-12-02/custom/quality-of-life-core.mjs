@@ -1,3 +1,4 @@
+import {validProgress} from './ascension-core.mjs';
 import { validateTrialProgress } from './trial-tower.mjs';
 import { validateFestivalState, validateLocalGmState } from './festival-mail-core.mjs';
 // Pure rules shared by the game UI and regression tests.
@@ -12,7 +13,7 @@ export const isLocalDeveloper = hostname =>
 export function saleCandidates(account, equipped, qualities, owner, keepEnhanced = true) {
   return account.inventory.filter(item => qualities.includes(item.quality ?? 0) &&
     (!item.owner || item.owner === owner) && !equipped.has(item.uid) && !item.safe &&
-    (!keepEnhanced || !(item.refine > 0 || item.stars > 0 || item.cards?.some(Boolean) || item.jewels?.some(Boolean))));
+    (!keepEnhanced || !(item.rune || item.refine > 0 || item.stars > 0 || item.cards?.some(Boolean) || item.jewels?.some(Boolean))));
 }
 
 export function equipmentPlan(character, api) {
@@ -91,6 +92,7 @@ export function validateBackup(text) {
   if (!validateFestivalState(account.festival)) {
     throw new Error('燈籠節扭蛋資料無效。');
   }
+  if (!validProgress(account,chars)) throw Error('三轉、寵物、附魔或賽季進度無效。');
   const ids = new Set(), uids = new Set();
   for (const item of account.inventory) {
     if (!item || typeof item.uid !== 'string' || uids.has(item.uid) || !Number.isInteger(item.itemId) || !Array.isArray(item.cards) ||

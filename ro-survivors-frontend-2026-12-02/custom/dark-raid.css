@@ -26,3 +26,6 @@
 #dark-raid aside{display:grid;gap:4px;padding:6px;grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
 #dark-raid aside div{background:linear-gradient(#207368,#205954) no-repeat #573142;padding:4px;overflow-wrap:anywhere;border-radius:5px}
 @media(min-width:600px){#dark-raid .raid-battle{display:grid;grid-template-columns:2fr 1fr}#dark-raid aside{align-content:center}}
+#dark-raid .raid-find,#dark-raid .raid-receipt{border-top:1px solid #776082;overflow-wrap:anywhere}
+#dark-raid .raid-find button,#dark-raid section>button{margin:3px;min-height:40px;max-width:100%;overflow-wrap:anywhere}
+#dark-raid .raid-find div button{display:block;width:100%;text-align:left}

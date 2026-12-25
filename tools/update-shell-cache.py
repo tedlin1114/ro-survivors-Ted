@@ -15,6 +15,8 @@ match = re.search(r"JSON.parse\(atob\('([^']+)'\)\)", source)
 entries = json.loads(base64.b64decode(match[1]))
 names = [name for name, _ in entries if name not in {'custom/dev-autoplay.mjs', 'custom/mage-wardrobe.mjs', 'custom/local-test-events.mjs'}]
 for name in [
+    'custom/ascension-core.mjs', 'custom/ascension.mjs',
+    'custom/field-tools.mjs',
     'custom/quality-of-life-core.mjs',
     'custom/quality-of-life.mjs',
     'custom/quality-of-life.css',

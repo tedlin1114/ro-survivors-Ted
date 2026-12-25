@@ -129,3 +129,20 @@ test('Supabase SQL schema enables RLS with per-user auth.uid() isolation and aut
   assert.match(sql, /auth\.uid\(\)\s*=\s*user_id/);
   assert.match(sql, /octet_length\(payload::text\)\s*<=\s*5242880/);
 });
+
+test('import recovery is account-scoped, bounded and excluded from uploads', async () => {
+  const { protectImport, recoveryPoints, describeImport } = await import('../ro-survivors-frontend-2026-12-02/custom/cloud-sync-core.mjs');
+  const storage = sampleStorage();
+  for (const n of [250, 300, 400]) {
+    const key = 'ro-survivors.account.v1';
+    storage.setItem(key, JSON.stringify({...JSON.parse(storage.getItem(key)), kafra:n}));
+    const backup = makeBackup(storage);
+    protectImport(storage, 'alice', backup);
+    protectImport(storage, 'alice', backup);
+    assert.deepEqual(makeBackup(storage).entries, backup.entries);
+  }
+  assert.deepEqual(recoveryPoints(storage, 'bob'), []);
+  assert.deepEqual(recoveryPoints(storage, 'alice').map(r => describeImport(r.payload).split(' ').pop()), ['400','300']);
+  storage.setItem = () => { throw Error('quota'); };
+  assert.throws(() => protectImport(storage, 'bob', makeBackup(storage)), /已取消/);
+});

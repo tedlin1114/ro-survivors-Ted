@@ -86,7 +86,10 @@ test('guild levels, profile summary, reward crediting, and world boss assault sc
   assert.equal(guildLevelInfo(0).level, 1);
   assert.equal(guildLevelInfo(150).level, 3);
   assert.equal(guildLevelInfo(900).level, 5);
-  assert.equal(guildLevelInfo(900).nextPoints, null);
+  assert.equal(guildLevelInfo(900).nextPoints, 1550);
+  assert.equal(guildLevelInfo(1549).level, 5);
+  assert.equal(guildLevelInfo(1550).level, 6);
+  assert.equal(guildLevelInfo(1550).nextPoints, null);
 
   const summary = computeProfileSummary(
     [

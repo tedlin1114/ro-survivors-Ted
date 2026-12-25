@@ -8,6 +8,7 @@ export const GUILD_LEVELS = [
   { level: 3, minPoints: 150, atkBonus: 0.06, kafraBonus: 0.15 },
   { level: 4, minPoints: 350, atkBonus: 0.09, kafraBonus: 0.20 },
   { level: 5, minPoints: 700, atkBonus: 0.12, kafraBonus: 0.25 },
+  { level: 6, minPoints: 1550, atkBonus: 0.15, kafraBonus: 0.30 },
 ];
 
 export function guildLevelInfo(points = 0) {
@@ -133,11 +134,11 @@ export function creditRewardPayload(account, reward) {
   return { kafra, dust, balls };
 }
 
-export function simulateWorldBossAssault(character, scoreCharacter, { ngCycle = 1, guildLevel = 0, rng = Math.random } = {}) {
+export function simulateWorldBossAssault(character, scoreCharacter, { ngCycle = 1, guildLevel = 0, battle = 0, rng = Math.random } = {}) {
   const gs = Math.max(20, Math.round(Number(scoreCharacter?.(character)) || 0));
   const lv = Math.max(1, Math.floor(Number(character?.level) || 1));
   const ngMult = 1 + Math.max(0, Math.min(4, (Number(ngCycle) || 1) - 1)) * 0.18;
-  const guildMult = 1 + Math.max(0, Math.min(5, Number(guildLevel) || 0)) * 0.03;
+  const guildMult = 1 + Math.max(0, Math.min(6, Number(guildLevel) || 0)) * 0.03 + Math.max(0, Math.min(2, Number(battle) || 0)) * 0.05;
   const basePower = (gs * 14 + lv * 180) * ngMult * guildMult;
   const variance = 0.88 + rng() * 0.28;
   const critRoll = rng() < 0.28;
@@ -401,15 +402,16 @@ export function createOnlineClient(config, sessionHooks, fetchImpl = globalThis.
 
     // Guilds (4B)
     listGuilds: (limit = 30) =>
-      select('guilds', `select=id,name,tag,notice,leader_id,points,created_at&order=points.desc,created_at.asc&limit=${limit}`),
-    getMyGuildMembership: async () => {
+      select('guilds', `select=*&order=points.desc,created_at.asc&limit=${limit}`),
+    getMyGuildMembership: async (onlyMembership = false) => {
       const session = await authedSession();
-      const rows = await select('guild_members', `select=guild_id,role,contribution,last_checkin_day,joined_at&user_id=eq.${encodeURIComponent(session.userId)}`);
+      const rows = await select('guild_members', `select=*&user_id=eq.${encodeURIComponent(session.userId)}`);
       if (!rows?.[0]) return null;
       const membership = rows[0];
+      if (onlyMembership) return membership;
       const [guildRows, members] = await Promise.all([
-        select('guilds', `select=id,name,tag,notice,leader_id,points,created_at&id=eq.${encodeURIComponent(membership.guild_id)}`),
-        select('guild_members', `select=user_id,role,contribution,joined_at&guild_id=eq.${encodeURIComponent(membership.guild_id)}&order=role.asc,contribution.desc`),
+        select('guilds', `select=*&id=eq.${encodeURIComponent(membership.guild_id)}`),
+        select('guild_members', `select=*&guild_id=eq.${encodeURIComponent(membership.guild_id)}&order=role.asc,contribution.desc`),
       ]);
       const guild = guildRows?.[0] ?? null;
       if (!guild) return null;
@@ -428,6 +430,10 @@ export function createOnlineClient(config, sessionHooks, fetchImpl = globalThis.
     joinGuild: guildId => rpc('join_guild', { p_guild_id: guildId }),
     leaveGuild: () => rpc('leave_guild'),
     updateGuildNotice: notice => rpc('update_guild_notice', { p_notice: notice }),
+    inbox: () => rpc('community_inbox'),
+    readMail: id => rpc('community_read', { p_id: id }),
+    sendMail: (kind, target, message) => rpc('community_send', { p_kind: kind, p_target: target, p_message: message }),
+    guildAction: (action, value) => rpc('community_guild', { p_action: action, p_value: String(value ?? '') }),
     guildCheckin: () => rpc('guild_checkin'),
 
     // World Boss (4B)

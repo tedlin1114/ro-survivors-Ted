@@ -2,6 +2,7 @@
 import { isLocalDeveloper, isSaveKey, makeBackup, validateBackup, restoreBackup } from './quality-of-life-core.mjs';
 import { CLOUD_CONFIG } from './cloud-config.mjs';
 import {
+  describeImport, recoveryPoints, protectImport,
   CLOUD_OVERRIDE_KEY,
   resolveCloudConfig,
   loadCloudSession,
@@ -282,6 +283,47 @@ export function initCloudSync(api, modal, notify) {
       container.append(box);
     }
 
+    async function importSave(payload, expected = session?.revision) {
+      if (!session || syncing || mutating || !api.canRestore()) {
+        setMsg('請回到首頁或角色選擇畫面，並等候同步完成。', true);
+        return;
+      }
+      const id = session.userId;
+      const local = makeBackup(localStorage);
+      const unchanged = () => session?.userId === id && loadCloudSession(localStorage)?.userId === id &&
+        api.canRestore() && JSON.stringify(makeBackup(localStorage).entries) === JSON.stringify(local.entries);
+      mutating = true;
+      try {
+        validateBackup(JSON.stringify(payload));
+        api.validateItems(payload);
+        const client = getClient();
+        const {session: fresh, row} = await client.fetchSave(session);
+        if (fresh !== session && unchanged()) {
+          session = fresh;
+          saveCloudSession(localStorage, fresh);
+        }
+        if (!unchanged() || (row?.revision ?? 0) !== (expected ?? 0)) throw Error('存檔已變動，請重新載入後再試。');
+        const before = row?.payload ?? local;
+        if (!confirm(`帳號 ${session.displayName} · 匯入前會在此裝置保留最多兩份還原點。
+目前雲端：${row ? describeImport(before) : '無'}
+本機：${describeImport(local)}
+匯入後：${describeImport(payload)}
+確定覆蓋嗎？`)) return;
+        protectImport(localStorage, id, before, local);
+        if (!unchanged()) throw Error('本機存檔已變動，請重新操作。');
+        setMsg('正在匯入…');
+        const result = await client.pushSave(fresh, payload, {expectedRevision: expected, insertOnly: !expected});
+        if (result.conflict || !unchanged()) throw Error('帳號或存檔有變動，請重新載入確認雲端版本。');
+        session = { ...result.session, revision: session.revision, lastSyncedAt: session.lastSyncedAt };
+        applyPayloadAndReload(payload, result.session.revision, result.session.lastSyncedAt, false);
+      } catch (err) {
+        setMsg(err.message, true);
+      } finally {
+        mutating = false;
+        if (status === 'dirty') scheduleAutoSync();
+      }
+    }
+
     function renderResolution(container) {
       const { cloudRow, localPayload } = pendingResolution;
       const localSum = summarizeSavePayload(localPayload);
@@ -297,14 +339,7 @@ export function initCloudSync(api, modal, notify) {
         const row = el('div', null, 'ted-actions');
         row.append(
           btn('匯入訪客存檔到雲端（推薦）', async () => {
-            setMsg('正在上傳本機訪客存檔到雲端…');
-            const ok = await pushNow({ force: true, silent: true });
-            if (ok) {
-              pendingResolution = null;
-              setMsg('已成功匯入訪客存檔並啟用自動同步！');
-              notify(`已將 ${localSum.count} 位訪客角色匯入雲端帳號 ${session.displayName}。`, true);
-              render();
-            }
+            await importSave(localPayload, 0);
           }, 'ro-btn primary small'),
           btn('略過（保留訪客備份並重新開始）', () => {
             snapshotGuestSave(localStorage);
@@ -327,13 +362,7 @@ export function initCloudSync(api, modal, notify) {
             applyPayloadAndReload(cloudRow.payload, cloudRow.revision, cloudRow.updated_at, true);
           }, 'ro-btn primary small'),
           btn('匯入本機存檔覆蓋雲端', async () => {
-            setMsg('正在將本機存檔覆蓋至雲端…');
-            const ok = await pushNow({ force: true, silent: true });
-            if (ok) {
-              pendingResolution = null;
-              setMsg('已用本機存檔更新雲端！');
-              render();
-            }
+            await importSave(localPayload, cloudRow.revision);
           })
         );
         box.append(row);
@@ -364,8 +393,7 @@ export function initCloudSync(api, modal, notify) {
             applyPayloadAndReload(conflictRow.payload, conflictRow.revision, conflictRow.updated_at, true);
           }, 'ro-btn primary small'),
           btn('強制以本機覆蓋雲端', async () => {
-            const ok = await pushNow({ force: true });
-            if (ok) { setMsg('已強制同步本機存檔至雲端。'); render(); }
+            await importSave(makeBackup(localStorage), conflictRow.revision);
           })
         );
         warn.append(act);
@@ -386,6 +414,7 @@ export function initCloudSync(api, modal, notify) {
           if (ok) { setMsg('已同步至雲端！'); render(); }
         }, 'ro-btn primary small'),
         btn('從雲端重新拉取', async () => {
+          if (mutating) return setMsg('請等候存檔處理完成。', true);
           try {
             if (!api.canRestore()) throw new Error('請先回到首頁或角色選擇畫面再從雲端載入。');
             setMsg('正在檢查雲端存檔…');
@@ -412,13 +441,8 @@ export function initCloudSync(api, modal, notify) {
           const file = fileInput.files[0];
           if (!file) return;
           const data = validateBackup(await file.text());
-          api.validateItems(data);
-          setMsg('正在匯入並同步至雲端…');
-          suppressWatch = true;
-          restoreBackup(localStorage, data);
-          suppressWatch = false;
-          const ok = await pushNow({ force: true, silent: true });
-          if (ok) location.reload();
+          await importSave(data);
+          fileInput.value = '';
         } catch (err) {
           suppressWatch = false;
           setMsg(err.message, true);
@@ -428,6 +452,13 @@ export function initCloudSync(api, modal, notify) {
         btn('匯入備份檔至雲端', () => fileInput.click())
       );
 
+      try {
+        for (const point of recoveryPoints(localStorage, session.userId)) {
+          btnRow.append(btn('還原至 ' + fmtTime(point.time) + ' · ' + describeImport(point.payload),
+            () => importSave(point.payload)));
+        }
+      } catch { setMsg('還原點損壞，請先匯出目前存檔。', true); }
+
       const guestSnap = loadGuestSnapshot(localStorage);
       if (guestSnap) {
         const gSum = summarizeSavePayload(guestSnap);
@@ -435,11 +466,7 @@ export function initCloudSync(api, modal, notify) {
           btn(`匯入先前訪客進度(${gSum.count}角)`, async () => {
             try {
               if (!api.canRestore()) throw new Error('請先回到首頁或角色選擇畫面再匯入訪客存檔。');
-              suppressWatch = true;
-              restoreBackup(localStorage, guestSnap);
-              suppressWatch = false;
-              const ok = await pushNow({ force: true, silent: true });
-              if (ok) location.reload();
+              await importSave(guestSnap);
             } catch (err) {
               suppressWatch = false;
               setMsg(err.message, true);
@@ -450,6 +477,7 @@ export function initCloudSync(api, modal, notify) {
 
       btnRow.append(
         btn('登出帳號', async () => {
+          if (mutating) return setMsg('請等候存檔處理完成。', true);
           setMsg('正在儲存並登出…');
           if (status === 'dirty') await pushNow({ silent: true });
           try { await getClient().signOut(session); } catch {}

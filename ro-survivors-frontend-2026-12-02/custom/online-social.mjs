@@ -95,6 +95,7 @@ function connectChatRealtime({ supabaseUrl, anonKey, accessToken, onInsert }) {
 }
 
 export function initOnlineSocial(api, modal, notify, cloudSync) {
+  const emblems = Array.from('🏰🐉🦁🦅🐺🐯🦊🐲🌙⭐🌸🔥💎👑🍀🐱🐻🐧🌊🌲');
   let cachedGmAdmin = false;
   let cachedGuildLevel = 0;
   let cachedGuildId = null;
@@ -151,10 +152,11 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
       );
       await client.syncProfile(summary).catch(() => {});
 
-      const [isAdmin, friendData, guildData] = await Promise.all([
+      const [isAdmin, friendData, guildData, inbox] = await Promise.all([
         client.isGmAdmin().catch(() => false),
         client.listFriends().catch(() => null),
         client.getMyGuildMembership().catch(() => null),
+        client.inbox().catch(() => []),
       ]);
       cachedGmAdmin = Boolean(isAdmin);
       cachedGuildId = guildData?.guild?.id ?? null;
@@ -162,7 +164,7 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
 
       if (friendData) {
         const onlineCount = (friendData.friends ?? []).filter(f => f.online).length;
-        const incomingCount = (friendData.incoming ?? []).length;
+        const incomingCount = (friendData.incoming ?? []).length + inbox.filter(m => !m.mine && !m.seen).length;
         if (onBadge) {
           onBadge.textContent = String(onlineCount);
           onBadge.classList.toggle('hidden', onlineCount <= 0);
@@ -236,6 +238,7 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
 
     const tabs = [
       { id: 'friends', label: '👥 好友＆送裝' },
+      { id: 'mail', label: '✉️ 通信與邀請' },
       { id: 'chat', label: '💬 聊天室' },
       { id: 'guild', label: '🏰 公會' },
       { id: 'boss', label: '🐉 世界王' },
@@ -260,12 +263,93 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
     // --------------------------------------------------------
     // Tab 1: Friends & Gear Gifting
     // --------------------------------------------------------
+    async function perform(action, message, reload = true) {
+      try {
+        await action();
+        setMsg(message);
+        if (reload) await render();
+      } catch (err) { setMsg(err.message, true); }
+    }
+
+    async function renderMail() {
+      const client = getClient();
+      stage.replaceChildren(el('p', '讀取通信中…'));
+      let mails;
+      try { mails = await client.inbox(); }
+      catch (err) {
+        if (activeTab === 'mail') stage.replaceChildren(el('p', /community_inbox|PGRST202/.test(err.message) ? '通信功能尚未開通，請由管理員更新資料庫。' : err.message));
+        return;
+      }
+      if (activeTab !== 'mail' || !dialog.open) return;
+      const compose = el('div', null, 'ted-card-box');
+      const text = el('textarea', null, 'ted-input');
+      text.maxLength = 500;
+      text.placeholder = '寫給管理員（最多 500 字）';
+      text.style.cssText = 'width:100%;box-sizing:border-box';
+      compose.append(text, btn('寄給管理員', () => {
+        if (text.value.trim()) perform(() => client.sendMail('support', null, text.value.trim()), '已寄出。');
+      }), btn('重新整理', render));
+      stage.replaceChildren(compose);
+      const list = el('div');
+      stage.append(list);
+      function draw(items) {
+        list.replaceChildren();
+        if (!items.length) list.append(el('p', '目前沒有通信或邀請。'));
+        for (const m of items) {
+          const card = el('div', null, 'ted-card-box');
+          const label = {support:'管理員通信',reply:'管理員回覆',guild:'公會邀請',dark:'黑暗之王',abyss:'深淵湖'}[m.kind];
+          const title = m.mine ? '我寄出' : m.kind === 'reply' ? '管理員' : m.username || '玩家';
+          card.append(el('b', (m.mine || m.seen ? '' : '● 未讀 · ') + label + ' · ' + title),
+            el('div', fmtShortTime(m.sent), 'ted-row-meta'), el('p', m.message));
+          card.style.overflowWrap = 'anywhere';
+          if (!m.mine && !m.seen) card.append(btn('標為已讀', () => perform(async () => {
+            await client.readMail(m.id);
+            void syncProfileAndBadges();
+          }, '已讀取。')));
+          if (m.kind === 'support' && cachedGmAdmin) card.append(btn('回覆', () => {
+            const reply = prompt('回覆給 ' + title + '（最多 500 字）')?.trim();
+            if (reply) perform(() => client.sendMail('reply', m.sender, reply), '已回覆。');
+          }));
+          if (m.expires) card.append(el('small', ' 有效至 ' + new Date(m.expires).toLocaleString()));
+          if (m.kind === 'guild') card.append(btn('加入公會', () => perform(async () => {
+            if (Date.parse(m.expires) <= Date.now()) throw Error('邀請已過期');
+            await client.joinGuild(m.guild_id);
+            await client.readMail(m.id).catch(() => {});
+            activeTab = 'guild';
+          }, '已加入公會。')));
+          if (['dark','abyss'].includes(m.kind)) card.append(btn('前往編隊', async () => {
+            const hero = api.character?.(api.currentCharId?.()) || api.characters?.()?.[0];
+            if (!hero || (api.game?.() && api.game().state !== 'over')) return setMsg('請先回到廣場並選擇角色。', true);
+            if (Date.parse(m.expires) <= Date.now()) return setMsg('邀請已過期。', true);
+            try {
+              const {openDarkRaid} = await import('./dark-raid.mjs');
+              const abyss = m.kind === 'abyss';
+              if (document.getElementById('dark-raid')) return;
+              void client.readMail(m.id).catch(() => {});
+              dialog.close();
+              openDarkRaid(hero, api.scoreCharacter(hero), api.raidPortraits(abyss), abyss ? 1 : null, m.message);
+            } catch (err) { notify(err.message, true); }
+          }));
+          list.append(card);
+        }
+      }
+      draw(mails);
+      const timer = setInterval(async () => {
+        if (!dialog.open || !list.isConnected) return clearInterval(timer);
+        if (document.hidden || list.contains(document.activeElement)) return;
+        const next = await client.inbox().catch(() => null);
+        if (next && JSON.stringify(next) !== JSON.stringify(mails)) draw(mails = next);
+      }, 10000);
+      tabCleanup = () => clearInterval(timer);
+    }
+
     async function renderFriendsTab() {
       stage.replaceChildren(el('p', '讀取好友與贈禮紀錄中…', 'ted-muted'));
       const client = getClient();
-      const [data, sentGifts] = await Promise.all([
+      const [data, sentGifts, membership] = await Promise.all([
         client.listFriends(),
         client.listSentGifts().catch(() => []),
+        client.getMyGuildMembership(true).catch(() => null),
       ]);
       if (activeTab !== 'friends') return;
       stage.replaceChildren();
@@ -344,6 +428,8 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
           );
           const act = el('div', null, 'ted-social-acts');
           act.append(
+            ...(membership && 'recruiter' in membership && (membership.role === 'leader' || membership.recruiter)
+              ? [btn('邀入公會', () => perform(() => client.sendMail('guild', f.userId, ''), '已送出三天有效的公會邀請。', false))] : []),
             btn('🎁 送裝備', () => openGiftPicker(f), 'ro-btn primary small'),
             btn('移除', async () => {
               if (!confirm(`確定要移除好友「${f.username}」嗎？`)) return;
@@ -607,6 +693,61 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
     // --------------------------------------------------------
     // Tab 3: Guilds
     // --------------------------------------------------------
+    async function expeditionBoard(container, guildTab) {
+      const client = getClient();
+      const board = el('div', null, 'ted-card-box');
+      container.append(board);
+      async function update(action = 'view') {
+        try {
+          const stats = await client.rpc('expedition_board', {p_action:action});
+          if (!board.isConnected) return;
+          if (action !== 'view') {
+            setMsg(action === 'quest' ? '已領取 3 枚討伐代幣。' : '已兌換，請到郵差信箱領取。');
+            notifyPlazaRewardChange();
+          }
+          board.replaceChildren();
+          const number = n => Number(n).toLocaleString('zh-TW');
+          const meter = el('progress');
+          meter.max = guildTab ? 150000 : 120000;
+          meter.value = guildTab ? stats.guild : stats.personal;
+          meter.style.width = '100%';
+          function purchase(label, key, disabled) {
+            const button = btn(label, async () => {
+              if (key !== 'quest' && !confirm('花費 3 枚代幣兌換？每天限購一項。')) return;
+              board.querySelectorAll('button').forEach(b => b.disabled = true);
+              await update(key);
+            });
+            button.disabled = disabled;
+            board.append(button);
+          }
+          if (guildTab) {
+            board.append(el('div','公會共同討伐 · 今日任務','ted-box-title'),
+              el('p', '前往世界王出擊，全會今日合計 '+number(stats.guild)+' / 150,000 傷害。'),meter,
+              el('p','個人貢獻 '+number(stats.mine)+' · 討伐代幣 '+stats.coins+' 枚。每次出擊 +1，達標後參戰會員可再領 3 枚。'));
+            board.append(btn('前往世界王',()=>{activeTab='boss';render()}));
+            purchase(stats.quest?'已領取':'領取 3 枚代幣','quest',stats.quest || !stats.mine || stats.guild < 150000);
+            board.append(el('p','公會商店 · 每項 3 枚，每天限購一項'+(stats.bought?'（今日已兌換）':'')));
+            purchase('節慶扭蛋 ×1','ball',stats.bought || stats.coins<3);
+            purchase('卡塵 ×30','dust',stats.bought || stats.coins<3);
+          } else {
+            board.append(el('div','今日累積傷害 · '+number(stats.personal),'ted-box-title'),meter,
+              el('p','跨世界王累計，達標自動寄至郵差信箱。'));
+            for(const n of [20000,60000,120000]) {
+              board.append(el('div',(stats.personal>=n?'✓ 達標 ':'○ ')+number(n)+' 傷害 · 卡普拉 ×'+n/400));
+            }
+          }
+          board.append(el('p',(guildTab?'公會貢獻榜':'全服今日傷害榜 · 前 20 名')+'（台灣時間每日重置）'));
+          const ranking = (guildTab?stats.members:stats.ranking) || [];
+          if(!ranking.length) board.append(el('small','尚無出擊紀錄。'));
+          ranking.forEach((entry,i)=>board.append(el('div','#'+(i+1)+' '+entry.name+' · '+number(entry.total))));
+          board.append(btn('刷新貢獻榜',()=>update()));
+        } catch(err) {
+          board.replaceChildren(el('p',/expedition_board|PGRST202/.test(err.message)?'討伐任務尚未開通，原有世界王仍可挑戰。':err.message,'ted-row-meta'),btn('重試',()=>update()));
+        }
+      }
+      await update();
+    }
+
     async function renderGuildTab() {
       stage.replaceChildren(el('p', '讀取公會資訊中…', 'ted-muted'));
       const client = getClient();
@@ -622,14 +763,14 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
 
         const header = el('div', null, 'ted-card-box highlight');
         header.append(
-          el('div', `${guild.tag ? `[${guild.tag}] ` : ''}${guild.name}`, 'ted-box-title'),
+          el('div', `${emblems[guild.emblem] ?? ""} ${guild.tag ? `[${guild.tag}] ` : ''}${guild.name}`, 'ted-box-title'),
           el('p', `公會等級：${lvInfo.label}（公會點數 ${lvInfo.points}${lvInfo.nextPoints ? `／${lvInfo.nextPoints}` : ' · 已滿級'}）`, 'ted-row-meta'),
           el('p', guild.notice ? `公會公告：${guild.notice}` : '尚無公會公告。')
         );
 
         const acts = el('div', null, 'ted-prog-tabs');
         acts.append(
-          btn('✅ 每日公會簽到（+10 點 / +50 卡普拉）', async () => {
+          btn(`✅ 每日公會簽到（+10 點 / +${50 + (guild.supplies || 0)*10} 卡普拉）`, async () => {
             try {
               const res = await runCloudAccountMutation(() => client.guildCheckin());
               setMsg(`簽到成功！獲得 ${res?.kafraBonus ?? 50} 卡普拉點數，公會點數提升至 ${res?.points}！`);
@@ -661,8 +802,30 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
           } catch (err) { setMsg(err.message, true); }
         }));
 
+        const change = (action, value) => perform(() => client.guildAction(action, value), '公會已更新。');
+        if ('battle' in guild) {
+          const points = Math.max(0, lvInfo.level - 2 - guild.battle - guild.supplies);
+          header.append(el('p', `研發剩餘 ${points} 點 · Lv.3 起每級 1 點，每項上限 2 級`),
+            el('p', `社群世界王傷害 +${guild.battle * 5}% · 簽到額外 +${guild.supplies * 10} 卡普拉`));
+          if (membership.role === 'leader') {
+            const select = el('select');
+            select.setAttribute('aria-label', '公會徽章');
+            emblems.forEach((icon, i) => select.add(new Option(icon, i)));
+            select.value = guild.emblem;
+            acts.append(select, btn('更新會徽', () => change('emblem', select.value)), btn('改名', () => {
+              const name = prompt('新公會名稱（2–20 字，五天內無法再次改名）')?.trim();
+              if (name && name !== guild.name) change('rename', name);
+            }));
+            for (const [key, label] of [['battle','世界王 +5%'], ['supplies','簽到 +10']]) {
+              if (points && guild[key] < 2) acts.append(btn(label, () => {
+                if (confirm('消耗 1 點研發「' + label + '」？無法重置。')) change(key);
+              }));
+            }
+          }
+        }
         header.append(acts);
         stage.append(header);
+        void expeditionBoard(stage, true);
 
         const mBox = el('div', null, 'ted-card-box');
         mBox.append(el('div', `公會成員（${members.length} / 30）`, 'ted-box-title'));
@@ -674,6 +837,9 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
             el('div', `${online ? '🟢' : '⚪'} ${m.role === 'leader' ? '👑 ' : ''}${p?.username ?? '成員'}${p?.main_char_name ? `（${p.main_char_name} Lv.${p.main_level}）` : ''}`, 'ted-social-main'),
             el('span', `貢獻 ${m.contribution ?? 0} · 戰力 ${p?.best_gs ?? 0}`, 'ted-row-meta')
           );
+          if (m.recruiter) row.append(el('span', '招募員'));
+          if ('recruiter' in m && membership.role === 'leader' && m.role === 'member')
+            row.append(btn(m.recruiter ? '解除招募' : '任命招募員', () => change('recruiter', m.user_id)));
           mBox.append(row);
         }
         stage.append(mBox);
@@ -717,12 +883,18 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
       if (!allGuilds.length) {
         joinBox.append(el('p', '目前還沒有任何公會，快建立全服第一個公會吧！', 'ted-muted'));
       } else {
+        const search = el('input', null, 'ted-input');
+        search.placeholder = '搜尋公會名稱或標籤';
+        search.oninput = () => joinBox.querySelectorAll('.ted-social-row').forEach(row => {
+          row.style.display = row.textContent.toLowerCase().includes(search.value.trim().toLowerCase()) ? '' : 'none';
+        });
+        joinBox.append(search);
         for (const g of allGuilds) {
           const lv = guildLevelInfo(g.points);
           const row = el('div', null, 'ted-social-row');
           const info = el('div', null, 'ted-social-main');
           info.append(
-            el('div', `${g.tag ? `[${g.tag}] ` : ''}${g.name} · Lv.${lv.level}`, 'ted-social-name'),
+            el('div', `${emblems[g.emblem] ?? ""} ${g.tag ? `[${g.tag}] ` : ''}${g.name} · Lv.${lv.level}`, 'ted-social-name'),
             el('div', `${g.notice || '歡迎加入！'}（點數 ${g.points}）`, 'ted-row-meta')
           );
           row.append(info, btn('加入', async () => {
@@ -744,7 +916,7 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
     async function renderWorldBossTab() {
       stage.replaceChildren(el('p', '讀取全服世界王狀態中…', 'ted-muted'));
       const client = getClient();
-      const state = await client.getWorldBossState();
+      const [state, current] = await Promise.all([client.getWorldBossState(), client.getMyGuildMembership().catch(() => null)]);
       if (activeTab !== 'boss') return;
       stage.replaceChildren();
 
@@ -791,7 +963,8 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
             const acc = api.account?.() ?? {};
             const sim = simulateWorldBossAssault(curChar, api.scoreCharacter, {
               ngCycle: acc.ngUnlocked ?? 1,
-              guildLevel: cachedGuildLevel,
+              guildLevel: current ? guildLevelInfo(current.guild.points).level : 0,
+              battle: current?.guild.battle ?? 0,
             });
             const res = await client.submitWorldBossDamage({
               bossId: boss.id,
@@ -799,6 +972,7 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
               charName: curChar.name,
               charJob: curChar.job,
             });
+            notifyPlazaRewardChange();
             const critText = sim.crit ? '（觸發致命爆發！）' : '';
             if (res?.defeated) {
               setMsg(`🎉 最後一擊！對 ${boss.title} 造成 ${sim.damage.toLocaleString('zh-TW')} 傷害${critText}，世界王已被全服擊破！請至郵差信箱領取討伐獎勵！`);
@@ -818,6 +992,7 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
       bossCard.append(el('div', null, 'ted-actions'));
       bossCard.lastChild.append(fightBtn);
       stage.append(bossCard);
+      void expeditionBoard(stage, false);
 
       // Unclaimed defeated boss rewards shortcut
       const unclaimedBoss = (state.defeatedRewards ?? []).filter(b => !b.claimed);
@@ -1027,6 +1202,7 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
       renderTabBar();
       try {
         if (activeTab === 'friends') await renderFriendsTab();
+        else if (activeTab === 'mail') await renderMail();
         else if (activeTab === 'chat') await renderChatTab();
         else if (activeTab === 'guild') await renderGuildTab();
         else if (activeTab === 'boss') await renderWorldBossTab();
