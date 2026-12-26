@@ -20,7 +20,7 @@ export function member(spec){
  const {job,id,build}=spec;
  const max=1050+build[1]*180;
  return {job,id,build,name:String(spec.name||'冒險者').slice(0,14),tank:!!spec.tank,max,hp:max,
-  power:Math.round(Math.min(6800,Math.max(4200,spec.power))),threat:0,damage:0,
+  power:Math.round(Math.min(6800,Math.max(4200,spec.power))),threat:0,damage:0,healing:0,taken:0,rescues:0,shieldDamage:0,
   lane:spec.tank?1:0,guard:0,skill:0,burst:0,rescue:0,focus:0};
 }
 export function createRaid(specs,mode=null){
@@ -34,10 +34,16 @@ export function leader(g){
  const alive=g.team.filter(m=>m.hp>0);
  return alive.find(m=>m.focus>g.time)||alive.sort((a,b)=>b.threat-a.threat||Number(b.tank)-Number(a.tank))[0];
 }
-function heal(m,hp){if(m.hp)m.hp=Math.min(m.max,m.hp+Math.round(hp))}
+function heal(m,hp,source){
+ if(!m.hp)return;
+ const effective=Math.min(m.max-m.hp,Math.round(hp));
+ m.hp+=effective;
+ if(source)source.healing+=effective;
+}
 function hit(m,base,time){
  const damage=base*(m.tank?.85:1)*(1-m.build[4]*.06)*(m.guard>=time?.26:1);
- m.hp=Math.max(0,m.hp-Math.round(damage));
+ const lost=Math.min(m.hp,Math.round(damage));
+ m.taken+=lost;m.hp-=lost;
 }
 export function action(g,id,key){
  if(!g||g.result)return;
@@ -52,7 +58,7 @@ export function action(g,id,key){
    m.focus=g.time+5;m.guard=g.time+3;
    if(g.cast?.kind==='重擊')g.cast.id=id;
   }else if(m.job==='acolyte'||m.job==='merchant'){
-   for(const p of g.team)if(p.lane===m.lane)heal(p,380+50*m.build[3]);
+   for(const p of g.team)if(p.lane===m.lane)heal(p,380+50*m.build[3],m);
   }else m.burst=g.time+5;
  }
  if(key==='rescue'){
@@ -69,7 +75,7 @@ export function stepRaid(g){
   if(m.rescue){
    const down=g.team.find(p=>p.id===m.help);
    if(!down||down.left||down.hp||down.lane!==m.lane)m.rescue=0;
-   else if(!--m.rescue){down.hp=Math.ceil(down.max*.4);down.rescue=0;g.log=down.name+' 已復活'}
+   else if(!--m.rescue){m.rescues++;down.hp=Math.ceil(down.max*.4);down.rescue=0;g.log=down.name+' 已復活'}
    continue;
   }
   if(t%5===0)heal(m,8+m.build[3]*14);
@@ -77,7 +83,7 @@ export function stepRaid(g){
   const damage=Math.min(g.shield||g.hp,Math.round(hitPower*(g.shield?1+.26*m.build[2]:1)));
   m.damage+=damage;m.threat+=damage*(m.tank?5:1);
   if(g.shield){
-   g.shield-=damage;
+   m.shieldDamage+=damage;g.shield-=damage;
    if(!g.shield){g.stun=t+5;g.log='破盾成功！黑暗之王暈眩 5 秒'}
   }else g.hp-=damage;
   if(!g.hp){

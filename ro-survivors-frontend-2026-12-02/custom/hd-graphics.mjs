@@ -432,7 +432,10 @@ export function selectSpriteScale(srcW, srcH, desiredScale, maxTexSize = 4096, m
 }
 
 const ultraTerrain = new Set(['byalan_field', 'payon_cave', 'gef_dun01', 'gl_prison1',
-  'prontera', 'prontera_field', 'prontera_plaza', 'prt_fild08']);
+  'prontera', 'prontera_field', 'prontera_plaza', 'prt_fild08',
+  'endless', 'festival', 'gef_fild08', 'gef_fild09_sur', 'geffen_field', 'goblin_camp',
+  'goblin_pit', 'pay_fild08', 'payon_field', 'prt_maze02', 'prt_sewer', 'pyramid',
+  'sunken', 'sunken_deck']);
 
 export function terrainTier() {
   return !getHdMapsEnabled() ? 'original' : getHdMode() === 'hd3' ? 'ultra' : 'hd';

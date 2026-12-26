@@ -240,12 +240,21 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
       { id: 'friends', label: '👥 好友＆送裝' },
       { id: 'mail', label: '✉️ 通信與邀請' },
       { id: 'chat', label: '💬 聊天室' },
+      { id: 'party', label: '⚔️ 組隊大廳' },
       { id: 'guild', label: '🏰 公會' },
       { id: 'boss', label: '🐉 世界王' },
       { id: 'rank', label: '🏆 排行榜' },
     ];
     if (cachedGmAdmin) {
       tabs.push({ id: 'gm', label: '🛡️ 線上 GM' });
+    }
+
+    function activeHero() {
+      // The roster omits shared inventory. Resolve its ID before scoring equipment.
+      const selected = api.character?.(api.currentCharId?.());
+      if (selected) return selected;
+      const first = api.characters?.()?.[0];
+      return first && (api.character?.(first.id) || first);
     }
 
     function renderTabBar() {
@@ -318,7 +327,7 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
             activeTab = 'guild';
           }, '已加入公會。')));
           if (['dark','abyss'].includes(m.kind)) card.append(btn('前往編隊', async () => {
-            const hero = api.character?.(api.currentCharId?.()) || api.characters?.()?.[0];
+            const hero = activeHero();
             if (!hero || (api.game?.() && api.game().state !== 'over')) return setMsg('請先回到廣場並選擇角色。', true);
             if (Date.parse(m.expires) <= Date.now()) return setMsg('邀請已過期。', true);
             try {
@@ -722,7 +731,7 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
           }
           if (guildTab) {
             board.append(el('div','公會共同討伐 · 今日任務','ted-box-title'),
-              el('p', '前往世界王出擊，全會今日合計 '+number(stats.guild)+' / 150,000 傷害。'),meter,
+              el('p', '一般世界王出擊，全會今日合計 '+number(stats.guild)+' / 150,000 傷害。'),meter,
               el('p','個人貢獻 '+number(stats.mine)+' · 討伐代幣 '+stats.coins+' 枚。每次出擊 +1，達標後參戰會員可再領 3 枚。'));
             board.append(btn('前往世界王',()=>{activeTab='boss';render()}));
             purchase(stats.quest?'已領取':'領取 3 枚代幣','quest',stats.quest || !stats.mine || stats.guild < 150000);
@@ -731,7 +740,7 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
             purchase('卡塵 ×30','dust',stats.bought || stats.coins<3);
           } else {
             board.append(el('div','今日累積傷害 · '+number(stats.personal),'ted-box-title'),meter,
-              el('p','跨世界王累計，達標自動寄至郵差信箱。'));
+              el('p','一般世界王累計，達標自動寄至郵差信箱。'));
             for(const n of [20000,60000,120000]) {
               board.append(el('div',(stats.personal>=n?'✓ 達標 ':'○ ')+number(n)+' 傷害 · 卡普拉 ×'+n/400));
             }
@@ -825,6 +834,14 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
         }
         header.append(acts);
         stage.append(header);
+        const campaign = el('div', '讀取公會週任務中…', 'ted-card-box ted-campaign');
+        stage.append(campaign);
+        void import('./campaign.mjs').then(m => {
+          if (campaign.isConnected) void m.guildCampaign(campaign, client, () => {
+            setMsg('已為全會領取公會點數。');
+            return render();
+          });
+        });
         void expeditionBoard(stage, true);
 
         const mBox = el('div', null, 'ted-card-box');
@@ -911,8 +928,27 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
     }
 
     // --------------------------------------------------------
-    // Tab 4: Cooperative World Boss (Cumulative Damage)
+    // Public co-op rooms
     // --------------------------------------------------------
+    async function renderPartyTab() {
+      stage.replaceChildren();
+      const {partyBrowser} = await import('./party.mjs');
+      if (activeTab !== 'party') return;
+      partyBrowser(stage, getClient(), async (difficulty, code, join) => {
+        const hero = activeHero();
+        if (!hero || (api.game?.() && api.game().state !== 'over')) return setMsg('請先回到廣場並選擇角色。', true);
+        try {
+          const {openDarkRaid} = await import('./dark-raid.mjs');
+          if (!dialog.open || activeTab !== 'party' || document.getElementById('dark-raid')) return;
+          const abyss = difficulty >= 0;
+          const portrait = api.raidPortraits(abyss);
+          const gear = api.scoreCharacter(hero);
+          dialog.close();
+          openDarkRaid(hero, gear, portrait, abyss ? difficulty : null, code, join);
+        } catch (err) { notify(err.message, true); }
+      });
+    }
+
     async function renderWorldBossTab() {
       stage.replaceChildren(el('p', '讀取全服世界王狀態中…', 'ted-muted'));
       const client = getClient();
@@ -920,6 +956,11 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
       if (activeTab !== 'boss') return;
       stage.replaceChildren();
 
+      const rally = el('div', '讀取限時討伐中…', 'ted-card-box ted-campaign');
+      stage.append(rally);
+      void import('./campaign.mjs').then(m => {
+        if (rally.isConnected && dialog.open) tabCleanup = m.worldRally(rally, client, notifyPlazaRewardChange);
+      });
       const boss = state?.boss;
       if (!boss) {
         stage.append(el('p', '目前沒有活動中的世界王。', 'ted-muted'));
@@ -950,8 +991,7 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
         el('p', `今日已挑戰：${state.attemptsUsed ?? 0} / ${state.maxAttempts ?? 3} 次`, 'ted-row-meta')
       );
 
-      const curCharId = api.currentCharId?.();
-      const curChar = (curCharId && api.character?.(curCharId)) || (api.characters?.()?.[0] ?? null);
+      const curChar = activeHero();
       const remain = Math.max(0, (state.maxAttempts ?? 3) - (state.attemptsUsed ?? 0));
 
       const fightBtn = btn(
@@ -1204,6 +1244,7 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
         if (activeTab === 'friends') await renderFriendsTab();
         else if (activeTab === 'mail') await renderMail();
         else if (activeTab === 'chat') await renderChatTab();
+        else if (activeTab === 'party') await renderPartyTab();
         else if (activeTab === 'guild') await renderGuildTab();
         else if (activeTab === 'boss') await renderWorldBossTab();
         else if (activeTab === 'rank') await renderLeaderboardTab();

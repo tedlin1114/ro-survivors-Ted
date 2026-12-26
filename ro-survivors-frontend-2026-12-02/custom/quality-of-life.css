@@ -210,3 +210,8 @@
 }
 /* The home shortcuts otherwise sit above the settings title on narrow screens. */
 body:has(#options:not(.hidden)) #sp-top{visibility:hidden}
+.ted-social-stage>.ted-campaign{background:linear-gradient(135deg,#fff9ec,#f3f6ff);border-color:#ccb17f;overflow-wrap:anywhere}
+.ted-campaign b,.ted-campaign strong{color:#704419}
+.ted-campaign progress{display:block;width:100%;margin:5px 0 9px;accent-color:#2c7683}
+.ted-campaign summary{cursor:pointer;min-height:34px;line-height:2;font-weight:600}
+.ted-social-stage .ted-prog-tabs select{min-height:36px;border:1px solid #8ba7cb;border-radius:6px;background:#fff;color:#25395b}

@@ -6,8 +6,9 @@ from pathlib import Path
 from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1] / 'ro-survivors-frontend-2026-12-02/assets/maps_hd'
-MAPS = ('gl_chyard', 'gl_knt01', 'gl_prison1', 'prontera', 'prontera_plaza',
-        'prontera_field', 'prt_fild08', 'byalan_field', 'payon_cave', 'gef_dun01')
+MAPS = sorted(p.parent.name for p in ROOT.glob('*/atlas.webp'))
+# Two padded maps use a 258px cell with its border. Sunken was capped at 1.5625x.
+PITCH = {'pyramid': 516, 'prt_maze02': 516, 'sunken': 400}
 
 
 def render(name):
@@ -19,11 +20,12 @@ def render(name):
             return
         scale = 4096 / max(w, h)
         dst = Image.new('RGB', (round(w * scale), round(h * scale)))
-        # HD versions of these maps use 512 px tiles. Lanczos reconstruction
+        pitch = PITCH.get(name, 512)
+        # Lanczos reconstruction
         # with a restrained local-contrast pass retains small stone/grass details.
-        for y in range(0, h, 512):
-            for x in range(0, w, 512):
-                box = (x, y, min(w, x + 512), min(h, y + 512))
+        for y in range(0, h, pitch):
+            for x in range(0, w, pitch):
+                box = (x, y, min(w, x + pitch), min(h, y + pitch))
                 left, top, right, bottom = (round(t * scale) for t in box)
                 tile = src.crop(box)
                 if not tile.getbbox():

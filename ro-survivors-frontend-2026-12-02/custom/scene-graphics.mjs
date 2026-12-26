@@ -3,7 +3,7 @@ export const presets = {
   eco: {label:'省電', mode:'off', maps:false, quality:'low', note:'原始像素與地圖，預設關閉天候並限制 30 FPS。'},
   standard: {label:'標準', mode:'hd2', maps:false, quality:'mid', note:'人物最高 2×，使用原始地圖，適合手機。'},
   high: {label:'高清', mode:'hd2', maps:true, quality:'high', note:'人物最高 2×，按地圖下載高清貼圖。'},
-  ultra: {label:'極致', mode:'hd3', maps:true, quality:'high', note:'人物最高 3×。普隆德拉、古城與深淵湖等地形最高 4096 像素，地形貼圖約 0.5–5 MB／區。'}
+  ultra: {label:'極致', mode:'hd3', maps:true, quality:'high', note:'人物最高 3×。全 27 組地形貼圖長邊 4096 像素，按需下載。'}
 };
 const choices = {
   weather: {auto:'自動',clear:'晴天',rain:'下雨',snow:'飄雪',fog:'起霧'},
@@ -37,7 +37,7 @@ export function graphicsPanel(mode,maps,options){
     `<button class="ro-btn small" data-preset="${id}" aria-pressed="${id===current?.[0]}">${p.label}</button>`).join('')}</div></div>
     <small>${current?.[1].note??'沿用先前自訂的畫質設定。'} 地圖與人物於下次進入場景時完整套用。</small>
     ${row('phase','光線')}${row('weather','天候')}
-    <small>適用於廣場及戶外原野。洞穴與室內保留原有光源。${reduced?.matches?'裝置已開啟減少動態效果。':options.weatherFx?'':'請先開啟下方的天候特效。'}</small>
+    <small>高清與極致模式可隨天候啟用風動植被、日影及水面倒影。${reduced?.matches?'裝置已開啟減少動態效果。':options.weatherFx?'':'請先開啟下方的天候特效。'}</small>
     <div class="scene-line"><b>高清貼圖快取</b><button type="button" class="ro-btn small" data-terrain-cache>管理</button></div>
     <small role="status" id="terrain-status">可清除已下載的高清貼圖，保留角色與存檔。</small></section>`;
 }
