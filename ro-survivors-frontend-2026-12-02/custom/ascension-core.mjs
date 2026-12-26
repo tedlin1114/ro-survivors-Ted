@@ -1,3 +1,4 @@
+import {petSkill,validStable} from './companions-core.mjs';
 // Third jobs extend existing Glast Heim professions without changing their equipment rules.
 export const careers = {
   lord_knight:['盧恩騎士','龍焰斬','龍鱗壁壘','damageMult',.09],
@@ -121,9 +122,10 @@ export function validProgress(account,chars){
   const tower=account.skyTower;
   if(tower!==undefined&&(!tower||!Number.isSafeInteger(tower.season)||!Number.isSafeInteger(tower.best)||tower.best<0||
       !Number.isSafeInteger(tower.record)||tower.record<tower.best))return false;
+  if(!validStable(account.stable))return false;
   const pets=account.companions;
   if(pets!==undefined&&(!pets||typeof pets!=='object'||Array.isArray(pets)||Object.values(pets).some(p=>!p||
-    ![1,2,3].includes(p.rank)||!['hunt','heal'].includes(p.branch))))return false;
+    ![1,2,3].includes(p.rank)||(p.stars!==undefined&&(p.rank!==3||![0,1,2,3].includes(p.stars)))||!['hunt','heal'].includes(p.branch))))return false;
   if(account.inventory.some(i=>i?.rune!==undefined&&!validRune(i.rune)))return false;
   return chars.every(c=>c && (c.third===undefined||c.third&&Object.hasOwn(careers,c.third.from)&&['strike','ward'].includes(c.third.path))&&
     (c.aura===undefined||c.aura&&['none','wings','halo','both'].includes(c.aura.kind)&&palette.includes(c.aura.color)));
@@ -131,7 +133,7 @@ export function validProgress(account,chars){
 
 export function tickGrowth(game){
   const state=game.growth;
-  if(!state||game.state!=='playing'||game.player.dead||game.timeStopUntil>game.time||game.story||game.practice||game.coop)return;
+  if(!state||game.state!=='playing'||game.player.dead||game.timeStopUntil>game.time||game.story||game.glastStory||game.practice||game.coop)return;
   const now=game.time;
   const hit=(name,count,power,range)=>{
     const {x,y}=game.player;
@@ -158,8 +160,12 @@ export function tickGrowth(game){
     }
   }
   if(state.pet?.rank===3&&now>=state.petAt){
-    state.petAt=now+10;
-    if(state.pet.branch==='heal')game.healPlayer(Math.round(game.stats.maxHp*.04));
-    else if(!hit('寵物追擊',1,1.8,480))state.petAt=now+1;
+    const skill=petSkill(state.petId,state.pet.branch,state.pet.stars);
+    const heal=state.pet.branch==='heal';
+    state.petAt=now+skill.cd;
+    if(heal)game.healPlayer(Math.round(game.stats.maxHp*skill.recovery));
+    else if(!hit(skill.name,skill.count,skill.power,skill.radius)){state.petAt=now+1;return}
+    if(state.pet.stars)game.onAscensionFx?.(heal?'ward':'strike');
+    if(state.pet.stars===3)game.events.onLoot?.('★ '+skill.name);
   }
 }

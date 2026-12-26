@@ -75,7 +75,7 @@ export function positionCape(player){
     player.view.setChildIndex(cape,back?player.view.children.length-1:0);
   }
   cape.x=dir===2||dir===3?6:dir===5||dir===6?-6:0;
-  cape.visible=!player.dead&&!player.sitting;
+  cape.visible=!player.dead&&(!player.sitting||!!player.ride);
 }
 export function openAdventure(api,id,modal,ready,initial='day'){
   ready();
@@ -208,7 +208,10 @@ export function installActivityGuide(plaza,dialog,actions,sheet='npc_jester'){
     ]);
   };
   plaza.addNpc('activity-guide',sheet,name,'與活動嚮導交談',135,495,1,talk);
-  const guide=plaza.npcs.find(n=>n.id==='activity-guide');
+  makeNpcTouchable(plaza,'activity-guide');
+}
+export function makeNpcTouchable(plaza,id){
+  const guide=plaza.npcs.find(n=>n.id===id);
   if(!guide)return;
   // Stop close enough that the next space-bar press still targets the guide.
   guide.approachDistance=42;

@@ -10,7 +10,7 @@ async function board(slot,hero,damage,signal){
   body:JSON.stringify({p_slot:slot,p_name:hero.name,p_damage:damage})});
  return res.ok?res.json():null;
 }
-export function openMaya(hero,gear,read,save){
+export function openMaya(hero,gear,read,save,hatch=()=>""){
  const root=document.createElement('dialog');
  root.id='maya';
  document.body.append(root);
@@ -34,6 +34,8 @@ export function openMaya(hero,gear,read,save){
   const round=roundAt(),row=read().maya?.[round.world?'world':'solo'];
   root.innerHTML=`<header>螞蟻地獄 ・ ${round.title}<button>離開</button></header>
   <section><b>蟻后 Maya　${round.hp.toLocaleString()} HP</b>
+  <p>首次達成下方戰鬥目標可孵化蟻后寵物蛋。另可前往沙漠，30 秒內擊敗皮里恩取得寵物蛋。</p>
+  <button id="desert">沙漠討伐 · 皮里恩</button>
   <p>整點副本王 ｜ 半點世界王（非同步累計）</p>
   點擊或拖曳移動，也可用方向鍵。角色自動攻擊。紅圈落下前閃避，連續成功最多增傷 50%。每場 30 秒，切到背景時間照算。
   <p>${round.world?'存活並造成 15,000 傷害，獲得節慶扭蛋 ×2':'擊敗蟻后獲得節慶扭蛋 ×1'}，每時段限一次。</p>
@@ -76,6 +78,7 @@ export function openMaya(hero,gear,read,save){
    q('#raid').disabled=left<=31||cleared;
    q('#raid').textContent=(cleared?'已討伐':left<=31?'等待下場':'開始挑戰')+' ・ '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+(row?.slot===round.slot&&row.claimed?' 已領獎':'');
   }
+  q('#desert').onclick=()=>fight({desert:true,hp:17000});
   q('#raid').onclick=()=>{if(!cleared&&round.end-Date.now()>31000)fight(round)};
   timer=setInterval(refresh,1000);refresh();
  }
@@ -87,7 +90,7 @@ export function openMaya(hero,gear,read,save){
    const pic=q('nav img'),area=q('i');
    pic.style.left=g.pos.x+'%';pic.style.top=g.pos.y+'%';
    area.style.left=g.zone.x+'%';area.style.top=g.zone.y+'%';
-   area.style.setProperty('--charge',g.ticks%20/20);
+   const interval=g.round.desert?16:20;area.style.setProperty('--charge',g.ticks%interval/interval);
    return;
   }
   q('nav img').style.left=(g.lane+.5)*100/3+'%';
@@ -102,7 +105,13 @@ export function openMaya(hero,gear,read,save){
   <ellipse cx="100" cy="40" rx="37" ry="32" fill="#b04439"/><path fill="#f9b944" d="M68 31L61 6 86 20 100 3 114 20 139 6 132 31Z"/>
   <path fill="#632634" d="M67 49Q100 25 133 49L125 82 100 97 75 82Z"/><path stroke="#fff3ae" d="M78 58L90 64M122 58L110 64"/><path stroke="#f9cf83" d="M78 78L90 99M122 78L110 99"/></g></svg>
   <nav><button>左</button><button>中</button><button>右</button><i></i><img alt="角色"></nav></main>`;
-  if(free){
+  if(round.desert){
+    const image=document.createElement('div');
+    image.setAttribute('role','img');image.setAttribute('aria-label','皮里恩');
+    image.className='desert-boss';q('svg').replaceWith(image);
+    q('main').classList.add('desert');
+  }
+  if(free||round.desert){
    freeWalk(game);
    const field=q('nav');field.className='maya-field';
    field.querySelectorAll('button').forEach(b=>b.remove());
@@ -113,7 +122,8 @@ export function openMaya(hero,gear,read,save){
    field.onpointerdown=e=>{field.setPointerCapture(e.pointerId);aim(e)};
    field.onpointermove=e=>{if(field.hasPointerCapture(e.pointerId))aim(e)};
   }
-  q('img').src='assets/camp/'+hero.job+'.png';
+  const avatar=['swordsman','mage','thief','archer','acolyte','merchant','gunslinger','ninja','taekwon'].includes(hero.job)?hero.job:'swordsman';
+  q('img').src='assets/camp/'+avatar+'.png';
   q('header button').onclick=()=>menu('已撤退');
   root.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{game.lane=i;paint()});
   const t=Date.now();paint();
@@ -123,10 +133,17 @@ export function openMaya(hero,gear,read,save){
    paint();
    if(!g.done)return;
    stop();
+   if(round.desert){
+     if(!g.hp||g.damage<round.hp)return menu('討伐未完成，可再次挑戰。');
+     try{return menu('皮里恩討伐成功'+(hatch('phreeoni',g)||' ・ 已收藏皮里恩'))}
+     catch{return menu('未能儲存寵物，請確認裝置空間後再試。')}
+   }
    if(roundAt().slot!==round.slot)return menu('時段已結束，未計分');
    const account=read(),won=settle(account,g,hero);
    if(!save(account))return menu('存檔失敗，請重新進入');
-   menu((!g.hp?'倒下':g.damage>=round.hp?'擊破':'時間到')+' ・ 傷害 '+g.damage+(won?' ・ 節慶扭蛋 +'+(round.world?2:1):''),g.damage);
+   let note='';
+   try{note=hatch('maya',g)}catch{note=' ・ 未能儲存寵物，請確認裝置空間後再試。'}
+   menu((!g.hp?'倒下':g.damage>=round.hp?'擊破':'時間到')+' ・ 傷害 '+g.damage+(won?' ・ 節慶扭蛋 +'+(round.world?2:1):'')+note,g.damage);
   },50);
  }
  menu();root.showModal();

@@ -1,3 +1,5 @@
+import {celebratePet} from './companions.mjs';
+import {petSkill,raiseStar,starCosts} from './companions-core.mjs';
 import {skillProfile,careers,ascended,choosePath,statNames,runes,train,enchant,ownedCards,bonds,palette,endlessSpec} from './ascension-core.mjs';
 
 export function openGrowth(api,id,modal,refresh,ready,initial=0){
@@ -41,11 +43,22 @@ export function openGrowth(api,id,modal,refresh,ready,initial=0){
       }
     }else if(tab===1){
       const pet=api.petId(hero);
+      line(button('開啟寵物圖鑑',()=>api.openPetBook(id).addEventListener('close',draw,{once:true})));
       if(!pet){text('請先在寵物介面選擇同行寵物。');return}
       const state=account.companions?.[pet],rank=state?.rank??0;
       panel.append(make('h2',api.petName(pet)+' · '+['幼生','成長','成熟','進化'][rank]));
       text('持有卡塵 '+(account.cardDust??0)+' · 各寵物獨立培養，全帳號共用。每階增加 1.5% 傷害或生命。');
-      text('第 3 階解鎖專屬技能。狩獵每 10 秒追擊最近敵人，守護每 10 秒恢復 4% 生命。');
+      const stars=state?.stars??0;
+      text('第 3 階解鎖專屬技能與升星。切換分支保留星級。');
+      if(rank===3){
+        const cost=starCosts[stars];
+        line(make('b','★'.repeat(stars)+'☆'.repeat(3-stars)),button(cost?'升星 · '+cost+' 卡塵':'已滿星',()=>{
+          if(!confirm('消耗 '+cost+' 卡塵升至 '+(stars+1)+' 星？'))return;
+          const acc=api.account();
+          if(api.petId(api.character(id))!==pet)throw Error('同行寵物已變動。');
+          raiseStar(acc,pet,stars);api.saveAccount(acc);done('升星成功！');celebratePet(dialog);
+        },!cost));
+      }
       for(const [branch,label] of [['hunt','狩獵'],['heal','守護']]){
         const same=state?.branch===branch;
         const cost=rank===3?0:20*(rank+1);
@@ -54,8 +67,10 @@ export function openGrowth(api,id,modal,refresh,ready,initial=0){
           if(api.petId(api.character(id))!==pet||JSON.stringify(acc.companions?.[pet])!==JSON.stringify(state))throw Error('寵物已變動，請重新開啟。');
           if(cost){if(!confirm('花費 '+cost+' 卡塵培養為'+label+'型？'))return;train(acc,pet,branch)}
           else acc.companions[pet].branch=branch;
-          api.saveAccount(acc);done('寵物培養已更新。');
+          api.saveAccount(acc);done('寵物培養已更新。');if(rank===2)celebratePet(dialog);
         },rank===3&&same));
+        const skill=petSkill(pet,branch,stars);
+        text(skill.name+' · '+skill.text);
       }
     }else if(tab===2){
       text('附魔每次 30 卡塵，會取代原刻紋，保留原詞條與套裝效果。穿戴 3 件同紋再加 4%。詞條洗鍊仍在鐵匠處。');

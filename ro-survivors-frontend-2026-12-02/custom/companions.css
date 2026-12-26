@@ -1,0 +1,45 @@
+.pet-atlas[open]{display:flex;flex-direction:column;width:min(620px,96vw);max-height:92dvh;padding:14px;overflow:hidden}
+.pet-atlas>div:first-of-type{display:flex;flex-direction:column;min-height:0}
+.pet-atlas nav,.atlas-search,.stable-row{display:flex;gap:8px;align-items:center}
+.pet-atlas nav button{flex:1}
+.pet-atlas .ro-btn{min-height:36px}
+.pet-atlas [aria-pressed=true]{background:#315891;color:white;text-shadow:none}
+.pet-atlas section,.atlas-grid{overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.pet-atlas section{padding:8px 2px 0}
+.atlas-search input{width:0;min-width:0;flex:1}
+.atlas-search input,.atlas-search select{font:inherit;color:#253752;background:white;border:1px solid #93aacf;border-radius:6px;padding:4px}
+.atlas-grid{position:relative;display:grid;align-content:start;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:4px;max-height:clamp(104px,28dvh,240px);margin-top:8px}
+.pet-atlas .atlas-grid .ro-btn{height:auto;min-height:76px;padding:4px 1px;display:grid;justify-items:center;gap:2px;font-size:12px;white-space:normal;line-height:1.2}
+.atlas-grid img,.stable-row img{object-fit:contain;image-rendering:pixelated;width:54px;height:46px;pointer-events:none}
+.atlas-grid .locked img{filter:grayscale(1);opacity:.68}
+.pet-atlas article,.stable-row{margin-top:8px;border:1px solid #b8c9e2;background:#fff;border-radius:10px;padding:10px}
+.pet-atlas p,.pet-atlas h2{margin:4px 0}
+.pet-atlas h2{font-size:16px}
+.stable-row div{flex:1}
+.stable-row.riding{background:#fff3d7;border-color:#d7a654}
+.stable-row small{display:block}
+.pet-atlas .ted-actions{margin-top:6px;align-items:center}
+.pet-atlas [role=status]{flex:1}
+@media(max-height:500px){
+ .pet-atlas[open]{max-height:96dvh;padding:9px 12px}
+ .pet-atlas h1{font-size:16px;margin-bottom:7px}
+ .pet-atlas .ted-actions{position:absolute;top:0;right:10px;max-width:65%}
+ .pet-atlas .ted-actions button{min-height:28px}
+ .pet-atlas section:has(.atlas-grid){display:grid;grid-template-columns:46% 1fr;grid-template-rows:auto 1fr;column-gap:8px}
+ .pet-atlas .atlas-grid{max-height:calc(96dvh - 134px);grid-template-columns:repeat(auto-fill,minmax(62px,1fr))}
+ .pet-atlas article{grid-column:2;grid-row:1/3;margin:0;overflow:auto}
+ .atlas-search{gap:4px;font-size:12px}
+ .stable-row{padding:5px}
+}
+#maya main.desert{background:radial-gradient(ellipse,#eaa959,#864129 77%)}
+#maya .desert-boss{display:block;height:26%;width:auto;aspect-ratio:48/44;margin:auto;background:url('../assets/sprites/phreeoni_pet.png') 0 0/800% 800%;image-rendering:pixelated;animation:desert-bob 1s steps(4) infinite}
+@keyframes desert-bob{to{background-position-x:57.142857%}}
+.pet-star-burst{position:fixed;left:50%;top:50%;pointer-events:none;z-index:100000}
+.pet-star-burst i{position:absolute;font:700 22px/1 system-ui;color:#ffd264;text-shadow:0 1px 3px #b25000,0 0 8px #fff;animation:pet-burst 1s ease-out both}
+.pet-star-burst i:nth-child(even){animation-delay:80ms;color:white;font-size:15px}
+@keyframes pet-burst{
+ from{transform:rotate(var(--angle)) translateY(-12px) scale(.2);opacity:0}
+ 30%{opacity:1}
+ to{transform:rotate(var(--angle)) translateY(-118px) scale(1.3);opacity:0}
+}
+@media(prefers-reduced-motion:reduce){#maya .desert-boss{animation:none}}

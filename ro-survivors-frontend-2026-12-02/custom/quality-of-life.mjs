@@ -1,6 +1,7 @@
 import {installTouchLayout} from './touch-layout.mjs';
 import {openJournal} from './journal.mjs';
 import {openAdventure} from './adventure.mjs';
+import {showCompanions} from './companions.mjs';
 import {openGrowth} from './ascension.mjs';
 import {resolveSet} from './field-tools.mjs';
 import { QUALITIES, equipmentPlan, saleCandidates, shouldFilterGear, makeBackup, validateBackup, restoreBackup, isLocalDeveloper } from './quality-of-life-core.mjs';
@@ -250,6 +251,8 @@ export const TedQol = {
   init(adapter) {
     mountFloatingChat($('chat-toggle'));
     api=adapter;
+    api.openPetBook=id=>showCompanions(api,id,modal,ready,0);
+    $('pk-book').onclick=handle(()=>api.openPetBook(api.currentCharId()));
     const performanceButton=button('',()=>TedQol.setMode(({auto:'eco',eco:'normal',normal:'auto'})[prefs.mode]));
     performanceButton.id='ted-performance';
     $('opt-body')?.after(performanceButton);
@@ -267,6 +270,7 @@ export const TedQol = {
     installTouchLayout();
     if (isLocalDeveloper(location.hostname)) import('./dev-autoplay.mjs').then(m=>{developer=m.createAutoplay(api,controls,message);}).catch(e=>message('本機掛機工具載入失敗：'+e.message,true));
   },
+  companions(id,tab=0){handle(()=>showCompanions(api,id,modal,ready,tab))()},
   adventure(id,tab){handle(()=>openAdventure(api,id,modal,ready,tab))()},
   journal(id,tab){openJournal(api,id,modal,tab)},
   character(id,refresh){

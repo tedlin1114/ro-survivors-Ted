@@ -25,7 +25,7 @@ export function showActivities(modal,api,actions,enabled){
     const state=account.winter??={owned:[],gifts:0};
     festival.replaceChildren(el('h2','❄ 薑餅城雪夜祭'));
     const save=text=>{api.saveAccount(account);draw(text)};
-    festival.append(el('p',enabled?'Lv.68–72 · 無入場門檻。擊敗頭目取得禮物，掛上許願襪可保證卡崙現身。':'活動未開放，仍可整理收藏。'));
+    festival.append(el('p',enabled?'Lv.68–72 · 無入場門檻。擊敗頭目取得禮物，掛上許願襪可保證卡崙現身。卡崙寶寶寵物蛋基礎掉率 1%。':'活動未開放，仍可整理收藏。'));
     if(enabled)festival.append(button('雪夜祭出發',()=>{dialog.close();actions.winter()}));
     festival.append(el('p',`禮物 × ${state.gifts}　頭飾收藏 ${state.owned.length}/28　${state.sock?'已掛許願襪':''}`));
     const gift=button('開禮物',()=>{

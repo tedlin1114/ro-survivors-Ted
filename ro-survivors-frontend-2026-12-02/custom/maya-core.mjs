@@ -25,7 +25,7 @@ export function step(g){
   g.pos.x+=dx*scale;g.pos.y+=dy*scale;
   hit=Math.hypot(g.zone.x-g.pos.x,g.zone.y-g.pos.y)<=19;
  }
- if(++g.ticks%20===0){
+ if(++g.ticks%(g.round.desert?16:20)===0){
    if(g.pos)g.zone={...g.pos};
    if(hit){g.hp--;g.combo=0}
    else g.combo=Math.min(5,g.combo+1);

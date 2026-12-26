@@ -303,7 +303,10 @@
     "heater": "sprites/heater.json",
     "freezer": "sprites/freezer.json",
     "assaulter": "sprites/assaulter.json",
-    "turtle_general": "sprites/turtle_general.json"
+    "turtle_general": "sprites/turtle_general.json",
+    "maya_pet": "sprites/maya_pet.json",
+    "phreeoni_pet": "sprites/phreeoni_pet.json",
+    "garm_pet": "sprites/garm_pet.json"
   },
   "icons": {
     "job_knight": "icons/job_knight.png",
@@ -12820,6 +12823,30 @@
         "_______________________",
         "Requirement:",
         "Base Level 20"
+      ]
+    },
+    "9149": {
+      "name": "蟻后寵物蛋",
+      "slots": 0,
+      "icon": "items/9149.png",
+      "description": [
+        "結算後孵化為蟻后。"
+      ]
+    },
+    "9150": {
+      "name": "皮里恩寵物蛋",
+      "slots": 0,
+      "icon": "items/9150.png",
+      "description": [
+        "結算後孵化為皮里恩。"
+      ]
+    },
+    "9151": {
+      "name": "卡崙寶寶寵物蛋",
+      "slots": 0,
+      "icon": "items/9151.png",
+      "description": [
+        "結算後孵化為卡崙寶寶。"
       ]
     }
   },
