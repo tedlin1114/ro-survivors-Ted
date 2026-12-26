@@ -1,5 +1,6 @@
 import {installTouchLayout} from './touch-layout.mjs';
 import {openJournal} from './journal.mjs';
+import {openAdventure} from './adventure.mjs';
 import {openGrowth} from './ascension.mjs';
 import {resolveSet} from './field-tools.mjs';
 import { QUALITIES, equipmentPlan, saleCandidates, shouldFilterGear, makeBackup, validateBackup, restoreBackup, isLocalDeveloper } from './quality-of-life-core.mjs';
@@ -266,6 +267,7 @@ export const TedQol = {
     installTouchLayout();
     if (isLocalDeveloper(location.hostname)) import('./dev-autoplay.mjs').then(m=>{developer=m.createAutoplay(api,controls,message);}).catch(e=>message('本機掛機工具載入失敗：'+e.message,true));
   },
+  adventure(id,tab){handle(()=>openAdventure(api,id,modal,ready,tab))()},
   journal(id,tab){openJournal(api,id,modal,tab)},
   character(id,refresh){
     if(!api?.offline())return;

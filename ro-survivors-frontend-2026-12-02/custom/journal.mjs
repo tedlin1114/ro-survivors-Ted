@@ -55,7 +55,7 @@ export function summarizeRun(game,win,skillName,stage,now=Date.now()){
     damage.push({name:'其他技能',amount:rest.reduce((sum,d)=>sum+d.amount,0)});
   }
   const fatal=!win&&game.hp<=0?game.lastFatal:null;
-  const mode=game.trialFloor?'試煉':game.seedChallenge?'種子挑戰':game.coop||game.standaloneParty?'組隊':'單人';
+  const mode=game.trialFloor?.attempt?.rift?'地城':game.trialFloor?'試煉':game.seedChallenge?'種子挑戰':game.coop||game.standaloneParty?'組隊':'單人';
   const cycle=game.ngCycle??1;
   return {at:now,stage,mode,cycle,win:!!win,time:n0(game.time),kills:n0(game.kills),total,
     dps:total/Math.max(1,n0(game.time)),taken:n0(game.taken),damage,

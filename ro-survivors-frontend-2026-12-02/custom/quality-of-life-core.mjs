@@ -1,3 +1,4 @@
+import {validAdventure} from './adventure-core.mjs';
 import {validProgress} from './ascension-core.mjs';
 import { validateTrialProgress } from './trial-tower.mjs';
 import { validateFestivalState, validateLocalGmState } from './festival-mail-core.mjs';
@@ -92,6 +93,7 @@ export function validateBackup(text) {
   if (!validateFestivalState(account.festival)) {
     throw new Error('燈籠節扭蛋資料無效。');
   }
+  if (!validAdventure(account)) throw Error('冒險手冊或傳說裝備資料無效。');
   if (!validProgress(account,chars)) throw Error('三轉、寵物、附魔或賽季進度無效。');
   const ids = new Set(), uids = new Set();
   for (const item of account.inventory) {

@@ -67,7 +67,7 @@ export function giftableInventory(account, equippedIds) {
     typeof item.uid === 'string' &&
     Number.isInteger(item.itemId) &&
     !eq.has(item.uid) &&
-    !item.safe
+    !item.safe && !item.legend
   );
 }
 
@@ -76,6 +76,7 @@ export function prepareGearGift(account, equippedIds, itemUid) {
   if (eq.has(itemUid)) throw new Error('穿著中的裝備無法贈送，請先卸下。');
   const item = (account?.inventory ?? []).find(i => i && i.uid === itemUid);
   if (!item) throw new Error('背包中找不到這件裝備。');
+  if (item.legend) throw new Error('傳說專武已綁定角色。');
   if (item.safe) throw new Error('已上鎖的裝備無法贈送，請先解鎖。');
   const payload = structuredClone(item);
   delete payload.owner;
@@ -93,7 +94,7 @@ export function removeGiftedGear(account, itemUid) {
 }
 
 export function applyReceivedGearGift(account, itemPayload, uidGenerator = null) {
-  if (!itemPayload || typeof itemPayload !== 'object' || !Number.isInteger(itemPayload.itemId)) {
+  if (!itemPayload || itemPayload.legend || typeof itemPayload !== 'object' || !Number.isInteger(itemPayload.itemId)) {
     throw new Error('收到的裝備資料格式不正確。');
   }
   account.inventory ??= [];

@@ -113,7 +113,7 @@ export function castArt(game,skill,Graphics,opts,ascension=false){
   if(!enabled(game,opts)||!game.fxRoom(true)||!ascension&&game.time<(game.nextCastArt??0))return;
   const actor=game.player;
   if(!actor||actor.dead)return;
-  const element=ascension?(skill.id==='ward'?'holy':'fire'):game.elementFor(skill.id,skill);
+  const element=ascension?(skill.legendElement??(skill.id==='ward'?'holy':'fire')):game.elementFor(skill.id,skill);
   const style=castStyle(game.classDef.id,element,game.growth?.job);
   const {shape,base,color,promoted}=style;
   game.nextCastArt=game.time+(opts.fxQuality==='high'?.68:1.1);

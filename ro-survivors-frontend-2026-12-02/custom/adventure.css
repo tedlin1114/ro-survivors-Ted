@@ -1,0 +1,67 @@
+/* Keep the trigger anchored when the plaza menu opens. */
+#lobby-ui > #lobby-place{
+  zoom:1;z-index:6;width:44px;height:44px;padding:0;
+  border:0;box-shadow:none;background:none;pointer-events:auto;
+}
+#lobby-place > summary{
+  box-sizing:border-box;display:grid;place-items:center;width:44px;height:44px;
+  border:1px solid var(--ro-border);border-radius:50%;list-style:none;
+  background:linear-gradient(#fff,#d3e2fb);box-shadow:0 2px 5px #16294b52,inset 0 0 0 2px #fff9;
+  cursor:pointer;touch-action:manipulation;
+}
+#lobby-place > summary::-webkit-details-marker{display:none}
+#lobby-place > summary:focus-visible{outline:3px solid #2666c6;outline-offset:2px}
+#lobby-place[open] > summary{border-color:#ab772f;background:#ffe4a7}
+#lobby-place .plaza-shortcuts{
+  box-sizing:border-box;position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);
+  width:158px;max-height:calc(100dvh - 85px);overflow:auto;
+  padding:9px 10px 10px;border:1px solid var(--ro-border);border-radius:13px;
+  background:var(--hud-panel);box-shadow:var(--hud-shadow);
+}
+#lobby-place .plaza-shortcuts .ro-btn{
+  display:block;width:100%;min-height:42px;margin:6px 0 0;padding:5px 8px;white-space:nowrap;
+}
+#lobby-place .plaza-shortcuts [hidden]{display:none}
+#lobby-place #lobby-adventure{color:#523204;border-color:#b78538;background:linear-gradient(#fffbe6,#ffe1a8)}
+#lobby-place[open] ~ #plaza-marquee{visibility:hidden}
+#lobby-place:has(#channel-list) .plaza-shortcuts{visibility:hidden}
+.adventure-book[open]{display:flex;flex-direction:column;max-height:90dvh;padding:16px;overflow:hidden}
+.adventure-book>div:first-of-type{display:flex;flex-direction:column;min-height:0}
+.adventure-book nav{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.adventure-book .ro-btn{min-height:36px;padding:5px 9px;white-space:nowrap}
+.adventure-book nav .ro-btn{padding:4px 2px;min-width:0}
+.adventure-book [aria-pressed=true]{background:#2e508c;color:white;text-shadow:none}
+.adventure-book section{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:0 4px 4px}
+.adventure-book h2{font-size:17px;color:#244779;margin:10px 0 0}
+.adventure-book p{margin:3px 0 8px}
+.adventure-book progress{display:block;width:100%;height:10px;accent-color:#268477}
+.adventure-row{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:9px 0;border-top:1px solid #ccdaed}
+.adventure-row>div{flex:1}
+.adventure-row>b,.adventure-note{color:#136653;font-weight:700}
+.adventure-row small{display:block;font-size:13px}
+.adventure-note:not(:empty){padding:6px 0}
+.adventure-book .ted-actions{margin-top:8px}
+@media(max-height:530px){
+  .adventure-book[open]{padding:9px 12px;max-height:96dvh}
+  .adventure-book h1{font-size:16px;margin-bottom:7px}
+  .adventure-book .ted-actions{position:absolute;top:4px;right:10px;margin:0}
+  .adventure-book .ted-actions button{min-height:30px;padding:2px 8px}
+}
+
+#lobby-labels .activity-guide{
+  z-index:1;pointer-events:auto;cursor:pointer;touch-action:manipulation;
+  color:#613708;background:linear-gradient(#fff7d6,#ffd579);
+  border-color:#ac7022;box-shadow:0 1px 3px #43240666;
+}
+#lobby-labels .activity-guide::before{content:'✦ ';color:#a64b0b}
+#lobby-labels .activity-guide::after{content:'';position:absolute;inset:-4px 0 -12px}
+#lobby-labels .activity-guide:focus-visible{outline:3px solid #2863ac}
+#npc-dialog:has(.guide-greeting) #npc-options{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;
+}
+#npc-dialog:has(.guide-greeting) #npc-options .spacer{display:none}
+#npc-dialog:has(.guide-greeting) #npc-options button{min-height:38px;white-space:nowrap}
+@media(max-height:480px){
+  #npc-dialog:has(.guide-greeting) #npc-options{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+#lobby-labels .guide-sprite-hit{position:absolute;left:0;top:0;width:40px;pointer-events:auto;touch-action:manipulation;cursor:pointer}

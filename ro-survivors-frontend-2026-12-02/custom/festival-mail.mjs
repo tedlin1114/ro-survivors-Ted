@@ -238,9 +238,20 @@ export function mountPlazaMarquee({ readAccount, isInLobby, onOpenMailbox, onPos
     if (!place) return;
     const rect = place.getBoundingClientRect();
     if (rect.height <= 0) return;
-    const zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1;
-    const topPx = Math.max(92, Math.ceil((rect.bottom + 8) / zoom));
-    bar.style.top = `${topPx}px`;
+    // Centre below the compass, leaving the right-hand lobby controls clickable.
+    const zoom = parseFloat(getComputedStyle(bar).zoom) || 1;
+    const top = Math.ceil(rect.bottom + 8);
+    let right = innerWidth - 12;
+    for (const id of ['local-test-tools', 'lobby-actions']) {
+      const box = document.getElementById(id)?.getBoundingClientRect();
+      if (box?.width && box.top < top + bar.getBoundingClientRect().height && box.bottom > top) {
+        right = Math.min(right, box.left - 8);
+      }
+    }
+    const width = Math.min(620 * zoom, right - 12);
+    bar.style.top = `${top / zoom}px`;
+    bar.style.width = `${width / zoom}px`;
+    bar.style.left = `${Math.min(innerWidth / 2, right - width / 2) / zoom}px`;
   };
   const onViewportChange = () => {
     syncMarqueeTop();
