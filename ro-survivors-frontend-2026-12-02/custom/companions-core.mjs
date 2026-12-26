@@ -45,13 +45,13 @@ export function sourceOf(pet,name,locations,boss){
 
 // Batch 56–58: Plaza mounts, mount growth and mount gacha.
 export const mounts={
-  cloud:{name:'雲朵波利',rarity:'common',sheet:'poring_pet',scale:2.1,lift:48,rule:'初次拜訪即可領取'},
-  moon:{name:'月光兔',rarity:'rare',sheet:'lunatic_pet',scale:2.65,lift:35,rule:'收集 3 種寵物'},
-  frost:{name:'霜原巨狼',rarity:'rare',sheet:'wolf',scale:1.55,lift:56,tint:0x92d9ff,rule:'任一寵物升至 3 星'},
-  desert_wolf:{name:'沙漠巨狼',rarity:'rare',sheet:'vagabond_wolf',scale:1.45,lift:54,gacha:true,weight:55,shards:10,exchange:30,rule:'坐騎扭蛋或 30 坐騎碎片兌換'},
-  nine_tail:{name:'九尾狐',rarity:'epic',sheet:'nine_tail',scale:1.6,lift:50,gacha:true,weight:30,shards:25,exchange:60,rule:'坐騎扭蛋或 60 坐騎碎片兌換'},
-  sky_drake:{name:'蒼穹飛龍',rarity:'legendary',sheet:'petite_sky',scale:1.75,lift:58,gacha:true,weight:12,shards:50,exchange:120,rule:'坐騎扭蛋或 120 坐騎碎片兌換'},
-  jade_dragon:{name:'祥瑞神龍',rarity:'mythic',sheet:'dancing_dragon',scale:1.65,lift:56,gacha:true,weight:3,shards:100,exchange:200,rule:'坐騎扭蛋或 200 坐騎碎片兌換'}
+  cloud:{name:'雲朵波利',rarity:'common',sheet:'poring_pet',scale:1.95,lift:30,seatBack:2,bob:2.0,rule:'初次拜訪即可領取'},
+  moon:{name:'月光兔',rarity:'rare',sheet:'lunatic_pet',scale:2.35,lift:24,seatBack:3,bob:2.4,rule:'收集 3 種寵物'},
+  frost:{name:'霜原巨狼',rarity:'rare',sheet:'wolf',scale:1.48,lift:34,seatBack:7,bob:1.7,tint:0xdcf3ff,rule:'任一寵物升至 3 星'},
+  desert_wolf:{name:'沙漠巨狼',rarity:'rare',sheet:'vagabond_wolf',scale:1.45,lift:33,seatBack:7,bob:1.7,gacha:true,weight:55,shards:10,exchange:30,rule:'坐騎扭蛋或 30 坐騎碎片兌換'},
+  nine_tail:{name:'九尾狐',rarity:'epic',sheet:'nine_tail',scale:1.52,lift:31,seatBack:6,bob:1.7,gacha:true,weight:30,shards:25,exchange:60,rule:'坐騎扭蛋或 60 坐騎碎片兌換'},
+  sky_drake:{name:'蒼穹飛龍',rarity:'legendary',sheet:'petite_sky',scale:1.58,lift:43,seatBack:5,bob:2.2,gacha:true,weight:12,shards:50,exchange:120,rule:'坐騎扭蛋或 120 坐騎碎片兌換'},
+  jade_dragon:{name:'祥瑞神龍',rarity:'mythic',sheet:'dancing_dragon',scale:1.55,lift:34,seatBack:6,bob:1.9,gacha:true,weight:3,shards:100,exchange:200,rule:'坐騎扭蛋或 200 坐騎碎片兌換'}
 };
 export const rarityLabels={common:'普通',rare:'稀有',epic:'史詩',legendary:'傳說',mythic:'神話'};
 export const MOUNT_MAX_LEVEL=10;

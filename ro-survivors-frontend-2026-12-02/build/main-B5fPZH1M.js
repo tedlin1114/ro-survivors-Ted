@@ -17,7 +17,7 @@ import { Wardrobe } from "../custom/wardrobe.mjs";
 import {recordRun} from "../custom/journal.mjs";
 import {sampleFrame,queueHit,flushHits,recordHit,battleReport,splitLoot} from "../custom/field-tools.mjs";
 import {legends,weaponPower,tickLegend,recordBattle,riftSpec,resolveRift,ticket,titled} from "../custom/adventure-core.mjs";
-import {mountActor,updateRider,celebratePet} from "../custom/companions.mjs";
+import {mountActor,updateRider,celebratePet,repackHdMountSheet,prepareHdMountSheet} from "../custom/companions.mjs";
 import {mounts,mountGrowth,selectMount,rarePets,hatchBoss} from "../custom/companions-core.mjs";
 import {dress,positionCape,installActivityGuide,mountPlazaShortcuts,makeNpcTouchable} from "../custom/adventure.mjs";
 import {ascended,careers,ownedCards,buildTraits,tickGrowth,endlessSpec,settleSky} from "../custom/ascension-core.mjs";
@@ -7129,11 +7129,11 @@ const sb=document.getElementById("lobby-seed");sb&&(sb.onclick=()=>openSeedChall
 async function plazaOutfit(hero,ride){
   // A plaza mount replaces only the visible Peco, never the character's talent.
   const body=ride?Cn(hero).replace(/_peco$/,""):Cn(hero);
-  const [parts]=await Promise.all([Ta(...Wardrobe.visual(hero,body),Qs(hero)),ride&&re.loadSheets([mounts[ride].sheet])]);
+  const [parts]=await Promise.all([Ta(...Wardrobe.visual(hero,body),Qs(hero)),ride&&re.loadSheets([mounts[ride].sheet]).then(()=>prepareHdMountSheet(re.sheet(mounts[ride].sheet)))]);
   return parts;
 }
 function applyRide(lobby,ride){
-  mountActor(lobby.player,ride,key=>new cs(re.sheet(key),"idle"),ride?mountGrowth(Pt(),ride):null);
+  mountActor(lobby.player,ride,key=>new cs(repackHdMountSheet(re.sheet(key)),"idle"),ride?mountGrowth(Pt(),ride):null);
 }
 function canRide(id){return !W&&pc===id&&ce?.map.name===Hf&&!southGateOpening}
 async function changeRide(id,key,previous){
@@ -7362,7 +7362,7 @@ if((q=pt[e])!=null&&q.story||(j=pt[e])!=null&&j.arena||glastStoryRun){const B=(N
       e = { ...e, difficulty: t, bosses };
     }
   }
-  clearStaleRunBanners();const k=["fx_angelwing","fx_angelfeather","fx_angel"];
+  clearStaleRunBanners();const k=["fx_angelwing","fx_angelfeather","fx_angel","fx_firepillar","fx_blast"];
   const [M, , , glastActors] = await Promise.all([
     Ta(...styledAvatar(a),Qs(a)), re.loadMap(m.map),
     re.loadSheets([...x,...k,...v?[Wo(oo(v))]:[]]),

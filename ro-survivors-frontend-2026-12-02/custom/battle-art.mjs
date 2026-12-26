@@ -116,7 +116,7 @@ export function castArt(game,skill,Graphics,opts,ascension=false){
   const element=ascension?(skill.legendElement??(skill.id==='ward'?'holy':'fire')):game.elementFor(skill.id,skill);
   const style=castStyle(game.classDef.id,element,game.growth?.job);
   const {shape,base,color,promoted}=style;
-  game.nextCastArt=game.time+(opts.fxQuality==='high'?.68:1.1);
+  game.nextCastArt=game.time+(opts.fxQuality==='high'?.32:.55);
   const view=new Graphics(),anchor={x:actor.x,y:actor.y};
   let age=0;
   const fx={view,anchor,upright:true,art:shape,update(ms){

@@ -5,6 +5,7 @@ import {
   petBonds,activePetBonds,petSkill,sourceOf,starCosts,raiseStar
 } from './companions-core.mjs';
 import {statNames} from './ascension-core.mjs';
+import {getHdSpriteScale,upscaleSpriteSheetData} from './hd-graphics.mjs';
 
 function el(tag,text,cls){
   const node=document.createElement(tag);
@@ -368,17 +369,214 @@ export function showCompanions(api,id,modal,ready,initial=0){
   return dialog;
 }
 
+const hdMountCache=new WeakMap();
+const mountAuraCache=new Map();
+
+function getMountAuraTexture(tier,Tex){
+  if(mountAuraCache.has(tier))return mountAuraCache.get(tier);
+  const c=document.createElement('canvas');
+  c.width=128;c.height=64;
+  const ctx=c.getContext('2d');
+  ctx.translate(64,32);
+  const grad=ctx.createRadialGradient(0,0,10,0,0,58);
+  if(tier===2){
+    grad.addColorStop(0,'rgba(255,236,158,0.0)');
+    grad.addColorStop(0.52,'rgba(255,220,112,0.42)');
+    grad.addColorStop(0.76,'rgba(255,246,196,0.72)');
+    grad.addColorStop(1,'rgba(255,220,112,0)');
+  }else{
+    grad.addColorStop(0,'rgba(148,220,255,0.0)');
+    grad.addColorStop(0.55,'rgba(140,214,255,0.34)');
+    grad.addColorStop(0.78,'rgba(214,244,255,0.58)');
+    grad.addColorStop(1,'rgba(140,214,255,0)');
+  }
+  ctx.save();ctx.scale(1,0.5);
+  ctx.fillStyle=grad;ctx.beginPath();ctx.arc(0,0,58,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle=tier===2?'rgba(255,244,186,0.85)':'rgba(196,238,255,0.75)';
+  ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(0,0,46,0,Math.PI*2);ctx.stroke();
+  ctx.restore();
+  const tex=Tex.from(c,true);
+  mountAuraCache.set(tier,tex);
+  return tex;
+}
+
+function buildCompactHdSheet(sheet,imgSource,desiredScale){
+  const rawFrames=sheet._rawFrames;
+  if(!imgSource||!Array.isArray(rawFrames)||!sheet.frames?.length)return sheet;
+  const needed=new Set();
+  for(const actName of ['idle','walk']){
+    const act=sheet.actions?.[actName];
+    if(!act?.dirs)continue;
+    for(const dirFrames of act.dirs)for(const tex of dirFrames){
+      const idx=sheet.frames.indexOf(tex);
+      if(idx>=0)needed.add(idx);
+    }
+  }
+  if(!needed.size)return sheet;
+
+  const rw=imgSource.naturalWidth||imgSource.width||0;
+  const rh=imgSource.naturalHeight||imgSource.height||0;
+  const pad=1,maxRowW=512;
+  let curX=pad,curY=pad,rowH=0,atlasW=0,needW=0,needH=0;
+  const placed=new Map();
+  for(const idx of needed){
+    const fr=rawFrames[idx];
+    if(!fr)continue;
+    const sx=Math.floor(fr[0]),sy=Math.floor(fr[1]);
+    const w=Math.max(1,Math.floor(fr[2])),h=Math.max(1,Math.floor(fr[3]));
+    if(sx+w>needW)needW=sx+w;
+    if(sy+h>needH)needH=sy+h;
+    if(curX+w+pad>maxRowW&&curX>pad){curX=pad;curY+=rowH+pad;rowH=0}
+    placed.set(idx,{sx,sy,x:curX,y:curY,w,h});
+    curX+=w+pad;
+    if(curX>atlasW)atlasW=curX;
+    if(h>rowH)rowH=h;
+  }
+  // Never crop from an evicted 1x1 dummy canvas (Tu) or undersized source!
+  if(rw<needW||rh<needH)return null;
+  const atlasH=curY+rowH+pad;
+  if(atlasW<=0||atlasH<=0)return null;
+
+  let scale=Math.min(3,desiredScale);
+  while(scale>1&&(atlasW*scale>1800||atlasH*scale>1800))scale--;
+  if(scale<=1)return null;
+
+  const tmp=document.createElement('canvas');
+  tmp.width=atlasW;tmp.height=atlasH;
+  const tctx=tmp.getContext('2d',{willReadFrequently:true});
+  const rects=[];
+  for(const p of placed.values()){
+    tctx.drawImage(imgSource,p.sx,p.sy,p.w,p.h,p.x,p.y,p.w,p.h);
+    rects.push([p.x,p.y,p.w,p.h]);
+  }
+  const srcImg=tctx.getImageData(0,0,atlasW,atlasH);
+  tmp.width=tmp.height=0;
+  let hasOpaque=false;
+  for(let i=3;i<srcImg.data.length;i+=4){if(srcImg.data[i]>0){hasOpaque=true;break}}
+  if(!hasOpaque)return null;
+
+  const out=upscaleSpriteSheetData(srcImg.data,atlasW,atlasH,rects,scale);
+  const hdCanvas=document.createElement('canvas');
+  hdCanvas.width=out.width;hdCanvas.height=out.height;
+  hdCanvas.getContext('2d').putImageData(new ImageData(out.data,out.width,out.height),0,0);
+
+  const sample=sheet.frames[0];
+  const Tex=sample.constructor,Rect=sample.frame.constructor;
+  const base=Tex.from(hdCanvas,true);
+  base.source._resolution=out.scale;
+  base.source.width=base.source.pixelWidth/out.scale;
+  base.source.height=base.source.pixelHeight/out.scale;
+  base.source.scaleMode='linear';
+  base.source._tedHdScale=out.scale;
+
+  const newTexByIdx=new Map();
+  for(const [idx,p] of placed.entries()){
+    const old=sheet.frames[idx];
+    newTexByIdx.set(idx,new Tex({
+      source:base.source,
+      frame:new Rect(p.x,p.y,p.w,p.h),
+      orig:new Rect(0,0,old.orig.width,old.orig.height),
+      rotate:old.rotate,
+      defaultAnchor:{x:old.defaultAnchor.x,y:old.defaultAnchor.y}
+    }));
+  }
+  const actions={};
+  for(const actName of ['idle','walk']){
+    const act=sheet.actions?.[actName];
+    if(!act)continue;
+    actions[actName]={
+      delay:act.delay,
+      sounds:act.sounds,
+      dirs:act.dirs.map(dirFrames=>dirFrames.map(tex=>{
+        const idx=sheet.frames.indexOf(tex);
+        return newTexByIdx.get(idx)??tex;
+      }))
+    };
+  }
+  return {id:sheet.id,hdScale:out.scale,actions,action(name){return this.actions[name]??this.actions.idle}};
+}
+
+// Async preloader: if the engine evicted the raw bitmap to the 1x1 dummy (Tu),
+// reloads the PNG cleanly from sheet.url before building the compact HD atlas.
+export async function prepareHdMountSheet(sheet,desiredScale=getHdSpriteScale()){
+  if(!sheet||desiredScale<=1||typeof document==='undefined')return sheet;
+  try{
+    const currentScale=sheet.frames?.[0]?.source?._tedHdScale??1;
+    if(currentScale>=desiredScale)return sheet;
+    let perSheet=hdMountCache.get(sheet);
+    if(perSheet?.[desiredScale])return perSheet[desiredScale];
+    const rawRes=sheet._rawTex?.source?.resource;
+    let wrapped=buildCompactHdSheet(sheet,rawRes,desiredScale);
+    if(!wrapped&&sheet.url){
+      const img=new Image();
+      img.crossOrigin='anonymous';
+      img.src=sheet.url;
+      await img.decode();
+      wrapped=buildCompactHdSheet(sheet,img,desiredScale);
+    }
+    if(wrapped){
+      if(!perSheet){perSheet=Object.create(null);hdMountCache.set(sheet,perSheet)}
+      perSheet[desiredScale]=wrapped;
+      return wrapped;
+    }
+  }catch{}
+  return sheet;
+}
+
+// Repack only idle & walk frames into a compact 2D atlas so wide monster strips
+// (2000px+) still receive full 2x/3x HD upscaling on both desktop and mobile.
+// Always falls back safely to the original sheet if the source was evicted.
+export function repackHdMountSheet(sheet,desiredScale=getHdSpriteScale()){
+  if(!sheet||desiredScale<=1||typeof document==='undefined')return sheet;
+  try{
+    const currentScale=sheet.frames?.[0]?.source?._tedHdScale??1;
+    if(currentScale>=desiredScale)return sheet;
+    let perSheet=hdMountCache.get(sheet);
+    if(perSheet?.[desiredScale])return perSheet[desiredScale];
+    const rawRes=sheet._rawTex?.source?.resource;
+    const wrapped=buildCompactHdSheet(sheet,rawRes,desiredScale);
+    if(!wrapped)return sheet;
+    if(!perSheet){perSheet=Object.create(null);hdMountCache.set(sheet,perSheet)}
+    perSheet[desiredScale]=wrapped;
+    return wrapped;
+  }catch{
+    return sheet;
+  }
+}
+
+const dirVec=[[0,1],[-.7,.7],[-1,0],[-.7,-.7],[0,-1],[.7,-.7],[1,0],[.7,.7]];
 export function mountActor(player,key,create,growth){
-  if(!key)return;
+  if(player.ride?.aura){try{player.ride.aura.destroy()}catch{}}
+  if(!key){
+    if(player.sprite){player.sprite.x=0;player.sprite.y=0}
+    if(player.seasonCape){player.seasonCape.y=0}
+    player.sitting=false;
+    player.ride=null;
+    return;
+  }
   const m=mounts[key],ride=create(m.sheet);
   const tier=growth?.tier??0;
   const speed=growth?.speed??1.2;
-  const baseScale=m.scale*(tier===2?1.12:tier===1?1.06:1);
+  const tierScale=tier===2?1.08:tier===1?1.04:1;
+  const baseScale=m.scale*tierScale;
   ride.scale.set(baseScale);
-  const baseTint=m.tint??(tier===2?0xffe8a3:tier===1?0xd8f0ff:0xffffff);
-  if(m.tint||tier>0)ride.tint=baseTint;
+  // Keep every mount's authentic RO colors; never tint the mount body for tier upgrades.
+  if(m.tint)ride.tint=m.tint;
+  const idx=player.view.getChildIndex(player.sprite);
+  let aura=null;
+  if(tier>0&&typeof document!=='undefined'&&ride.texture?.constructor&&ride.constructor?.from){
+    try{
+      const tex=getMountAuraTexture(tier,ride.texture.constructor);
+      aura=ride.constructor.from(tex);
+      aura.anchor?.set?.(.5,.5);
+      aura.y=2;
+      aura.scale?.set?.(tier===2?1.05:.92);
+      player.view.addChildAt(aura,idx);
+    }catch{aura=null}
+  }
   player.view.addChildAt(ride,player.view.getChildIndex(player.sprite));
-  player.ride={sprite:ride,lift:m.lift,time:0,speed,tier,baseScale,baseTint};
+  const lift=Math.round(m.lift*(tier===2?1.05:tier===1?1.02:1));
+  player.ride={sprite:ride,aura,lift,seatBack:m.seatBack??4,bob:m.bob??1.8,time:0,speed,tier,baseScale};
 }
 export function updateRider(p,dt,x,y){
   const ride=p.ride,moving=!!(x||y);
@@ -386,17 +584,19 @@ export function updateRider(p,dt,x,y){
   p.sitting=true;p.update(dt,0,0);
   const sprite=ride.sprite,pose=moving?'walk':'idle';
   if(sprite.actionName!==pose)sprite.play(pose);
+  sprite.speed=moving?1.15:1;
   sprite.dir=p.sprite.dir;sprite.update(dt*1000);
-  ride.time+=dt*(moving?13:4);
-  if(ride.tier>=1&&sprite.scale?.set){
-    const pulse=1+Math.sin(ride.time*.45)*(ride.tier===2?.03:.018);
-    sprite.scale.set((ride.baseScale??1)*pulse);
+  ride.time+=dt*(moving?9.5:3.2);
+  const amp=moving?ride.bob:ride.bob*.35;
+  const mountHop=Math.abs(Math.sin(ride.time))*amp*.45;
+  const riderHop=Math.abs(Math.sin(ride.time-.28))*amp*.55;
+  sprite.y=-mountHop;
+  if(ride.aura){
+    ride.aura.alpha=(ride.tier===2?.78:.62)+Math.sin(ride.time*.7)*.18;
   }
-  if(ride.tier===2){
-    const phase=Math.sin(ride.time*.6);
-    sprite.tint=phase>0.35?0xfff2b2:phase<-0.35?0xc8f4ff:ride.baseTint;
-  }
-  p.sprite.y=-ride.lift+Math.sin(ride.time)*(moving?2:1);
+  const [dx,dy]=dirVec[(p.sprite.dir??0)%8]??dirVec[0];
+  p.sprite.x=Math.round(-dx*ride.seatBack*10)/10;
+  p.sprite.y=-ride.lift+dy*2-riderHop;
   if(p.seasonCape)p.seasonCape.y=p.sprite.y-1;
 }
 

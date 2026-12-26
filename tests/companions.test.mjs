@@ -9,7 +9,7 @@ import {
 } from '../ro-survivors-frontend-2026-12-02/custom/companions-core.mjs';
 import {tickGrowth,train,validProgress,buildTraits} from '../ro-survivors-frontend-2026-12-02/custom/ascension-core.mjs';
 import {roundAt,start,step,freeWalk,moveTo} from '../ro-survivors-frontend-2026-12-02/custom/maya-core.mjs';
-import {mountActor,updateRider} from '../ro-survivors-frontend-2026-12-02/custom/companions.mjs';
+import {mountActor,updateRider,repackHdMountSheet} from '../ro-survivors-frontend-2026-12-02/custom/companions.mjs';
 
 test('Maya and Phreeoni require the matching completed fight, survival and damage',()=>{
   for(const round of [roundAt(0),roundAt(1800000),{desert:true,hp:17000}]){
@@ -109,15 +109,38 @@ test('account stable checks eligibility once, rejects stale updates and persists
   }
 });
 
-test('plaza rider renders behind the avatar and alternates walk and idle',()=>{
+test('plaza rider renders behind the avatar, aligns to saddle per direction and resets cleanly on dismount',()=>{
   for(const [id,m] of Object.entries(mounts)){
-    const p={sprite:{dir:6},view:{getChildIndex:()=>2,addChildAt:(s,i)=>assert.equal(i,2)},update:()=>{}};
+    assert.ok(m.lift>0&&m.seatBack>0&&m.bob>0,'mount geometry complete for '+id);
+    const p={sprite:{dir:6,x:0,y:0},view:{getChildIndex:()=>2,addChildAt:(s,i)=>assert.equal(i,2)},update:()=>{}};
     mountActor(p,id,sheet=>({sheet,scale:{set:n=>assert.equal(n,m.scale)},update:()=>{},play(a){this.actionName=a}}));
     updateRider(p,.1,1,0);
     assert.equal(p.ride.sprite.sheet,m.sheet);assert.equal(p.ride.sprite.dir,6);
     assert.equal(p.ride.sprite.actionName,'walk');assert.ok(p.sprite.y<0);
+    assert.ok(p.sprite.x<0,'facing East shifts rider slightly back onto saddle');
+    assert.ok(p.ride.sprite.y<=0,'mount hops upward in sync with stride');
     updateRider(p,.1,0,0);assert.equal(p.ride.sprite.actionName,'idle');
+    mountActor(p,null);
+    assert.equal(p.ride,null);assert.equal(p.sitting,false);
+    assert.equal(p.sprite.x,0);assert.equal(p.sprite.y,0);
   }
+  const fakeSheet={id:'wolf'};
+  assert.equal(repackHdMountSheet(fakeSheet,1),fakeSheet);
+  // Tier 2 Poring must preserve its natural untinted color (no muddy tint).
+  const p2={sprite:{dir:0,x:0,y:0},view:{getChildIndex:()=>1,addChildAt:()=>{}},update:()=>{}};
+  mountActor(p2,'cloud',sheet=>({sheet,scale:{set(){}},update:()=>{},play(a){this.actionName=a}}),{tier:2,speed:1.43});
+  assert.equal(p2.ride.sprite.tint,undefined);
+  updateRider(p2,.2,1,0);
+  assert.equal(p2.ride.sprite.tint,undefined);
+});
+
+test('wizard skill FX preload and STR lazy-load guards are present in build chunks',()=>{
+  const mainJs=readFileSync(new URL('../ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js',import.meta.url),'utf8');
+  const slJs=readFileSync(new URL('../ro-survivors-frontend-2026-12-02/build/soul_linker-JI7_ZzFw.js',import.meta.url),'utf8');
+  assert.match(mainJs,/"fx_firepillar","fx_blast"/);
+  assert.match(slJs,/if\(!this\.data\.ready\)\{this\.waitMs=/);
+  assert.match(slJs,/"str_meteor1","str_meteor2","str_meteor3","str_meteor4","str_firehit"/);
+  assert.match(slJs,/function C1\(t,e,a,o=\{\}\)\{const sh=Ma\.sheets\.get\(t\);if\(!sh\|\|!sh\.loaded\)/);
 });
 
 test('shipped companion metadata, eight directions and egg images are complete',()=>{
