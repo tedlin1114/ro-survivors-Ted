@@ -1,25 +1,55 @@
-.pet-atlas[open]{display:flex;flex-direction:column;width:min(620px,96vw);max-height:92dvh;padding:14px;overflow:hidden}
+.pet-atlas[open]{display:flex;flex-direction:column;width:min(660px,96vw);max-height:92dvh;padding:14px;overflow:hidden}
 .pet-atlas>div:first-of-type{display:flex;flex-direction:column;min-height:0}
-.pet-atlas nav,.atlas-search,.stable-row{display:flex;gap:8px;align-items:center}
-.pet-atlas nav button{flex:1}
+.pet-atlas nav,.atlas-search,.stable-row,.mount-head,.gacha-btns,.bond-pets{display:flex;gap:6px;align-items:center}
+.pet-atlas nav{flex-wrap:wrap}
+.pet-atlas nav button{flex:1 1 auto;min-width:74px;padding:4px 6px}
 .pet-atlas .ro-btn{min-height:36px}
 .pet-atlas [aria-pressed=true]{background:#315891;color:white;text-shadow:none}
 .pet-atlas section,.atlas-grid{overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
 .pet-atlas section{padding:8px 2px 0}
-.atlas-search input{width:0;min-width:0;flex:1}
+.atlas-search input,.atlas-search select{width:0;min-width:0;flex:1}
 .atlas-search input,.atlas-search select{font:inherit;color:#253752;background:white;border:1px solid #93aacf;border-radius:6px;padding:4px}
 .atlas-grid{position:relative;display:grid;align-content:start;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:4px;max-height:clamp(104px,28dvh,240px);margin-top:8px}
 .pet-atlas .atlas-grid .ro-btn{height:auto;min-height:76px;padding:4px 1px;display:grid;justify-items:center;gap:2px;font-size:12px;white-space:normal;line-height:1.2}
-.atlas-grid img,.stable-row img{object-fit:contain;image-rendering:pixelated;width:54px;height:46px;pointer-events:none}
-.atlas-grid .locked img{filter:grayscale(1);opacity:.68}
-.pet-atlas article,.stable-row{margin-top:8px;border:1px solid #b8c9e2;background:#fff;border-radius:10px;padding:10px}
+.atlas-grid img,.stable-row img,.gacha-chip img{object-fit:contain;image-rendering:pixelated;width:54px;height:46px;pointer-events:none}
+.atlas-grid .locked img,.bond-pets .locked{filter:grayscale(1);opacity:.72}
+.pet-atlas article,.stable-row,.gacha-banner{margin-top:8px;border:1px solid #b8c9e2;background:#fff;border-radius:10px;padding:10px}
 .pet-atlas p,.pet-atlas h2{margin:4px 0}
 .pet-atlas h2{font-size:16px}
-.stable-row div{flex:1}
+.stable-row div{flex:1;min-width:0}
 .stable-row.riding{background:#fff3d7;border-color:#d7a654}
 .stable-row small{display:block}
+.stable-actions{display:flex;flex-direction:column;gap:4px;flex:0 0 auto!important;min-width:118px}
+.stable-actions .ro-btn{font-size:12px;min-height:30px;padding:2px 8px}
+.mount-head{flex-wrap:wrap}
+.rarity-tag,.tier-tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;line-height:1.4}
+.rarity-tag.r-common{background:#e5ecf5;color:#3c506b}
+.rarity-tag.r-rare{background:#d7ecff;color:#1b5692}
+.rarity-tag.r-epic{background:#eddfff;color:#62279b}
+.rarity-tag.r-legendary{background:#ffe9c2;color:#995400}
+.rarity-tag.r-mythic{background:#ffd7e2;color:#9d174d}
+.tier-tag.t-0{background:#eef3f9;color:#4a5e78}
+.tier-tag.t-1{background:#d4f1ff;color:#125b86}
+.tier-tag.t-2{background:#ffe9a8;color:#8a4f00}
+.muted-note{color:#5a6d87}
+.gacha-banner{background:linear-gradient(180deg,#f6faff,#ebf2ff)}
+.gacha-btns{margin-top:8px;flex-wrap:wrap}
+.gacha-btns .ro-btn{flex:1}
+.gacha-results{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:6px;margin-top:8px}
+.gacha-chip{display:grid;justify-items:center;gap:2px;padding:6px;border-radius:8px;border:1px solid #b8c9e2;background:#fff;text-align:center;font-size:12px}
+.gacha-chip.r-epic{border-color:#a875e6;background:#faf4ff}
+.gacha-chip.r-legendary{border-color:#e09a2b;background:#fff9eb}
+.gacha-chip.r-mythic{border-color:#d84b7a;background:#fff1f6}
+.bond-summary{background:#eef6ff;border:1px solid #aac4ea;border-radius:8px;padding:6px 10px;font-weight:700;color:#214579}
+.bond-pets{flex-wrap:wrap;margin-top:6px}
+.bond-pets .ro-btn{min-height:28px;font-size:12px;padding:2px 8px}
 .pet-atlas .ted-actions{margin-top:6px;align-items:center}
 .pet-atlas [role=status]{flex:1}
+@media(max-width:520px){
+ .stable-row{flex-wrap:wrap}
+ .stable-actions{flex-direction:row;flex-wrap:wrap;width:100%}
+ .stable-actions .ro-btn{flex:1}
+}
 @media(max-height:500px){
  .pet-atlas[open]{max-height:96dvh;padding:9px 12px}
  .pet-atlas h1{font-size:16px;margin-bottom:7px}
@@ -29,7 +59,7 @@
  .pet-atlas .atlas-grid{max-height:calc(96dvh - 134px);grid-template-columns:repeat(auto-fill,minmax(62px,1fr))}
  .pet-atlas article{grid-column:2;grid-row:1/3;margin:0;overflow:auto}
  .atlas-search{gap:4px;font-size:12px}
- .stable-row{padding:5px}
+ .stable-row{padding:6px}
 }
 #maya main.desert{background:radial-gradient(ellipse,#eaa959,#864129 77%)}
 #maya .desert-boss{display:block;height:26%;width:auto;aspect-ratio:48/44;margin:auto;background:url('../assets/sprites/phreeoni_pet.png') 0 0/800% 800%;image-rendering:pixelated;animation:desert-bob 1s steps(4) infinite}

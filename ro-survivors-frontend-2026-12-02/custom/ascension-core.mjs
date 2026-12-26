@@ -1,4 +1,4 @@
-import {petSkill,validStable} from './companions-core.mjs';
+import {petSkill,validStable,validExpedition,activePetBonds} from './companions-core.mjs';
 // Third jobs extend existing Glast Heim professions without changing their equipment rules.
 export const careers = {
   lord_knight:['盧恩騎士','龍焰斬','龍鱗壁壘','damageMult',.09],
@@ -72,7 +72,7 @@ export function train(account,pet,branch){
   account.cardDust-=cost;
   account.companions={...account.companions,[pet]:{rank:rank+1,branch}};
 }
-export function buildTraits(hero,items,pet,owned){
+export function buildTraits(hero,items,pet,owned,petIds){
   const stats={},counts={};
   const add=(key,value)=>stats[key]=(stats[key]??0)+value;
   if(ascended(hero)){
@@ -88,6 +88,10 @@ export function buildTraits(hero,items,pet,owned){
   add('maxHpPct',Math.min(10,Math.floor(owned.size/10))*.01);
   for(const [,ids,key,value] of bonds)if(ids.every(id=>owned.has(id)))add(key,value);
   if(pet)add(pet.branch==='hunt'?'damageMult':'maxHpPct',.015*pet.rank);
+  if(petIds){
+    const {stats:bondStats}=activePetBonds(petIds);
+    for(const [key,value] of Object.entries(bondStats))add(key,value);
+  }
   return stats;
 }
 export function seasonClock(now=Date.now()){
@@ -123,6 +127,7 @@ export function validProgress(account,chars){
   if(tower!==undefined&&(!tower||!Number.isSafeInteger(tower.season)||!Number.isSafeInteger(tower.best)||tower.best<0||
       !Number.isSafeInteger(tower.record)||tower.record<tower.best))return false;
   if(!validStable(account.stable))return false;
+  if(!validExpedition(account.expedition))return false;
   const pets=account.companions;
   if(pets!==undefined&&(!pets||typeof pets!=='object'||Array.isArray(pets)||Object.values(pets).some(p=>!p||
     ![1,2,3].includes(p.rank)||(p.stars!==undefined&&(p.rank!==3||![0,1,2,3].includes(p.stars)))||!['hunt','heal'].includes(p.branch))))return false;

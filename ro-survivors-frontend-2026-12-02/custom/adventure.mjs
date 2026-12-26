@@ -202,6 +202,7 @@ export function installActivityGuide(plaza,dialog,actions,sheet='npc_jester'){
       {label:'離開'},
       {label:'每日種子',run:actions.seed},
       {label:'節慶扭蛋',run:actions.festival},
+      ...(actions.mountGacha?[{label:'坐騎扭蛋',run:actions.mountGacha}]:[]),
       {label:'星隙地城',run:actions.rift},
       {label:'冒險手冊',run:actions.book},
       {label:'廣場活動',primary:true,run:actions.activities}

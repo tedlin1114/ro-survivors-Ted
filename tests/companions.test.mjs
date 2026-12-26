@@ -1,8 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {rarePets,hatchBoss,petSkill,raiseStar,sourceOf,selectMount,validStable,mounts} from '../ro-survivors-frontend-2026-12-02/custom/companions-core.mjs';
-import {tickGrowth,train,validProgress} from '../ro-survivors-frontend-2026-12-02/custom/ascension-core.mjs';
+import {
+  rarePets,hatchBoss,petSkill,raiseStar,sourceOf,selectMount,validStable,mounts,
+  mountGrowth,upgradeMount,nurtureMount,pullMountGacha,exchangeMountShard,
+  startExpedition,claimExpedition,cancelExpedition,expeditionBonus,validExpedition,
+  petBonds,activePetBonds
+} from '../ro-survivors-frontend-2026-12-02/custom/companions-core.mjs';
+import {tickGrowth,train,validProgress,buildTraits} from '../ro-survivors-frontend-2026-12-02/custom/ascension-core.mjs';
 import {roundAt,start,step,freeWalk,moveTo} from '../ro-survivors-frontend-2026-12-02/custom/maya-core.mjs';
 import {mountActor,updateRider} from '../ro-survivors-frontend-2026-12-02/custom/companions.mjs';
 
@@ -129,4 +134,114 @@ test('shipped companion metadata, eight directions and egg images are complete',
       assert.ok(dirs.every(d=>d.length===4&&d.every(i=>meta.frames[i])));
     }
   }
+  for(const [id,m] of Object.entries(mounts)){
+    const meta=bundle[m.sheet];
+    assert.ok(meta,'missing mount sprite '+id);
+    for(const action of ['walk','idle'])assert.equal(meta.actions[action].dirs.length,8);
+  }
+});
+
+test('mount growth upgrades level, intimacy, visual tiers, speed and validates saves',()=>{
+  const a={inventory:[],kafra:5000,cardDust:1000,stable:{owned:['cloud'],active:'cloud'}};
+  assert.equal(mountGrowth(a,'cloud').speed,1.2);
+  assert.equal(mountGrowth(a,'cloud').tier,0);
+  assert.throws(()=>upgradeMount(a,'moon',1));
+  assert.throws(()=>upgradeMount(a,'cloud',2));
+  let tierUps=0;
+  for(let lv=1;lv<10;lv++){
+    const res=upgradeMount(a,'cloud',lv);
+    if(res.tierUp)tierUps++;
+  }
+  assert.equal(mountGrowth(a,'cloud').level,10);
+  assert.equal(mountGrowth(a,'cloud').bond,540);
+  assert.equal(mountGrowth(a,'cloud').tier,1);
+  assert.throws(()=>upgradeMount(a,'cloud',10));
+  while(mountGrowth(a,'cloud').bond<1000){
+    const res=nurtureMount(a,'cloud');
+    if(res.tierUp)tierUps++;
+  }
+  assert.equal(tierUps,2);
+  const max=mountGrowth(a,'cloud');
+  assert.equal(max.tier,2);
+  assert.equal(max.speed,1.43);
+  assert.throws(()=>nurtureMount(a,'cloud'));
+  assert.ok(validProgress(a,[]));
+  assert.equal(validStable({...a.stable,growth:{cloud:{level:11,bond:0}}}),false);
+  assert.equal(validStable({...a.stable,growth:{cloud:{level:1,bond:1001}}}),false);
+
+  const p={sprite:{dir:2},view:{getChildIndex:()=>1,addChildAt:()=>{}},update:()=>{}};
+  mountActor(p,'cloud',sheet=>({sheet,scale:{set(n){this.v=n}},update:()=>{},play(a){this.actionName=a}}),max);
+  assert.equal(p.ride.tier,2);
+  assert.equal(p.ride.speed,1.43);
+  updateRider(p,.2,1,0);
+  assert.ok(p.ride.sprite.scale.v>mounts.cloud.scale);
+});
+
+test('mount gacha enforces pity, converts duplicates to shards and exchanges cleanly',()=>{
+  const a={inventory:[],kafra:5000,cardDust:0};
+  // 9 pulls forcing rare (0.0 -> desert_wolf)
+  for(let i=0;i<9;i++){
+    const r=pullMountGacha(a,1,()=>0);
+    assert.equal(r.results[0].id,'desert_wolf');
+    assert.equal(r.results[0].duplicate,i>0);
+  }
+  assert.equal(a.stable.gacha.pity,9);
+  assert.equal(a.stable.gacha.shards,80);
+  // 10th pull must hit pity (epic+ unowned) and reset pity to 0
+  const pityRes=pullMountGacha(a,1,()=>0);
+  assert.equal(pityRes.results[0].guaranteed,true);
+  assert.equal(pityRes.results[0].id,'nine_tail');
+  assert.equal(pityRes.pity,0);
+  assert.ok(a.stable.owned.includes('nine_tail'));
+  // Exchange shards for dust & mount
+  const dRes=exchangeMountShard(a,'dust');
+  assert.equal(dRes.gain,30);
+  assert.equal(a.cardDust,30);
+  a.stable.gacha.shards=120;
+  const mRes=exchangeMountShard(a,'sky_drake');
+  assert.equal(mRes.id,'sky_drake');
+  assert.ok(a.stable.owned.includes('sky_drake'));
+  assert.throws(()=>exchangeMountShard(a,'sky_drake'));
+  assert.ok(validProgress(a,[]));
+  assert.equal(validStable({...a.stable,gacha:{pity:10,shards:0,pulls:10}}),false);
+});
+
+test('pet expedition dispatches offline, scales with training/stars, claims rewards and validates',()=>{
+  const a={inventory:[],kafra:100,cardDust:10,companions:{poring:{rank:3,branch:'hunt',stars:3}}};
+  const col={pets:{poring:{intimacy:900},maya:{intimacy:250},garm:{intimacy:250}}};
+  assert.equal(expeditionBonus(a,'poring'),1.6);
+  const t0=1_700_000_000_000;
+  startExpedition(a,col.pets,'abyss','poring',t0);
+  assert.throws(()=>startExpedition(a,col.pets,'field','poring',t0));
+  startExpedition(a,col.pets,'field','maya',t0);
+  assert.throws(()=>startExpedition(a,col.pets,'ruins','garm',t0));
+  assert.throws(()=>claimExpedition(a,col,0,t0+60000));
+  const reward=claimExpedition(a,col,0,t0+180*60000);
+  assert.equal(reward.kafra,Math.round(420*1.6));
+  assert.equal(reward.dust,Math.round(90*1.6));
+  assert.equal(reward.shards,1);
+  assert.equal(reward.mountShards,12);
+  assert.equal(a.adventure.shards,1);
+  assert.equal(a.stable.gacha.shards,12);
+  assert.equal(col.pets.poring.intimacy,1000);
+  cancelExpedition(a,0);
+  assert.equal(a.expedition.slots.length,0);
+  assert.ok(validProgress(a,[]));
+  assert.equal(validExpedition({slots:[{route:'field',pet:'poring',startedAt:10,endsAt:5}]}),false);
+});
+
+test('pet bonds unlock collection stats and integrate into buildTraits',()=>{
+  const none=activePetBonds({poring:{},drops:{}});
+  assert.equal(none.unlocked.length,0);
+  const pets={poring:{},drops:{},poporing:{},mastering:{},maya:{},phreeoni:{},garm:{}};
+  const active=activePetBonds(pets);
+  assert.deepEqual(active.unlocked,['波利家族','霸主威儀']);
+  assert.equal(active.stats.maxHpPct,0.04);
+  assert.equal(active.stats.bossEliteMult,0.08);
+  const traitsWithout=buildTraits({},[],null,new Set());
+  const traitsWith=buildTraits({},[],null,new Set(),pets);
+  assert.equal(traitsWithout.bossEliteMult,undefined);
+  assert.equal(traitsWith.bossEliteMult,0.08);
+  assert.equal(traitsWith.maxHpPct,0.04);
+  assert.equal(petBonds.length,6);
 });

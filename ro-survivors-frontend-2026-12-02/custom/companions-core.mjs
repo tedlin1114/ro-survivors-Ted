@@ -42,13 +42,74 @@ export function sourceOf(pet,name,locations,boss){
   const place=pet.id==='dark_snake_lord'?'龍之城燈籠祭':locations.join('、');
   return (place?place+' · ':'')+'擊敗'+name(pet.id)+'，基礎掉率 '+rate+'%。';
 }
+
+// Batch 56–58: Plaza mounts, mount growth and mount gacha.
 export const mounts={
-  cloud:{name:'雲朵波利',sheet:'poring_pet',scale:2.1,lift:48,rule:'初次拜訪即可領取'},
-  moon:{name:'月光兔',sheet:'lunatic_pet',scale:2.65,lift:35,rule:'收集 3 種寵物'},
-  frost:{name:'霜原巨狼',sheet:'wolf',scale:1.55,lift:56,rule:'任一寵物升至 3 星'}
+  cloud:{name:'雲朵波利',rarity:'common',sheet:'poring_pet',scale:2.1,lift:48,rule:'初次拜訪即可領取'},
+  moon:{name:'月光兔',rarity:'rare',sheet:'lunatic_pet',scale:2.65,lift:35,rule:'收集 3 種寵物'},
+  frost:{name:'霜原巨狼',rarity:'rare',sheet:'wolf',scale:1.55,lift:56,tint:0x92d9ff,rule:'任一寵物升至 3 星'},
+  desert_wolf:{name:'沙漠巨狼',rarity:'rare',sheet:'vagabond_wolf',scale:1.45,lift:54,gacha:true,weight:55,shards:10,exchange:30,rule:'坐騎扭蛋或 30 坐騎碎片兌換'},
+  nine_tail:{name:'九尾狐',rarity:'epic',sheet:'nine_tail',scale:1.6,lift:50,gacha:true,weight:30,shards:25,exchange:60,rule:'坐騎扭蛋或 60 坐騎碎片兌換'},
+  sky_drake:{name:'蒼穹飛龍',rarity:'legendary',sheet:'petite_sky',scale:1.75,lift:58,gacha:true,weight:12,shards:50,exchange:120,rule:'坐騎扭蛋或 120 坐騎碎片兌換'},
+  jade_dragon:{name:'祥瑞神龍',rarity:'mythic',sheet:'dancing_dragon',scale:1.65,lift:56,gacha:true,weight:3,shards:100,exchange:200,rule:'坐騎扭蛋或 200 坐騎碎片兌換'}
 };
+export const rarityLabels={common:'普通',rare:'稀有',epic:'史詩',legendary:'傳說',mythic:'神話'};
+export const MOUNT_MAX_LEVEL=10;
+export const MOUNT_MAX_BOND=1000;
+export const MOUNT_FEED_COST=15;
+export const GACHA_COSTS={1:120,5:550};
+export const GACHA_PITY=10;
+export const SHARD_DUST_COST=20;
+export const SHARD_DUST_GAIN=30;
+
+export function mountTier(level,bond){
+  if(level>=10&&bond>=900)return 2;
+  if(level>=5||bond>=500)return 1;
+  return 0;
+}
+export const mountTierNames=['初階','靈輝','覺醒'];
+export function mountGrowth(account,key){
+  const g=account?.stable?.growth?.[key];
+  const level=Math.min(MOUNT_MAX_LEVEL,Math.max(1,g?.level??1));
+  const bond=Math.min(MOUNT_MAX_BOND,Math.max(0,g?.bond??0));
+  const tier=mountTier(level,bond);
+  const bondBonus=bond>=900?.05:bond>=500?.02:0;
+  const speed=+(1.2+(level-1)*.02+bondBonus).toFixed(2);
+  const nextCost=level<MOUNT_MAX_LEVEL?{kafra:level*30,dust:level*6}:null;
+  return {level,bond,tier,tierName:mountTierNames[tier],speed,nextCost,feedCost:MOUNT_FEED_COST};
+}
+export function upgradeMount(account,key,expectedLevel){
+  const stable=account.stable;
+  if(!stable?.owned?.includes(key))throw Error('尚未收藏此坐騎。');
+  const cur=mountGrowth(account,key);
+  if(cur.level!==expectedLevel)throw Error('坐騎狀態已變動，請重試。');
+  if(!cur.nextCost)throw Error('此坐騎已達最高等級。');
+  if(!((account.kafra??0)>=cur.nextCost.kafra))throw Error('卡普拉點數不足。');
+  if(!((account.cardDust??0)>=cur.nextCost.dust))throw Error('卡塵不足。');
+  account.kafra-=cur.nextCost.kafra;
+  account.cardDust-=cur.nextCost.dust;
+  const nextLevel=cur.level+1;
+  const nextBond=Math.min(MOUNT_MAX_BOND,cur.bond+60);
+  stable.growth={...stable.growth,[key]:{level:nextLevel,bond:nextBond}};
+  const nextTier=mountTier(nextLevel,nextBond);
+  return {level:nextLevel,bond:nextBond,tier:nextTier,tierUp:nextTier>cur.tier};
+}
+export function nurtureMount(account,key){
+  const stable=account.stable;
+  if(!stable?.owned?.includes(key))throw Error('尚未收藏此坐騎。');
+  const cur=mountGrowth(account,key);
+  if(cur.bond>=MOUNT_MAX_BOND)throw Error('親密度已達上限。');
+  if(!((account.kafra??0)>=MOUNT_FEED_COST))throw Error('卡普拉點數不足。');
+  account.kafra-=MOUNT_FEED_COST;
+  const nextBond=Math.min(MOUNT_MAX_BOND,cur.bond+120);
+  stable.growth={...stable.growth,[key]:{level:cur.level,bond:nextBond}};
+  const nextTier=mountTier(cur.level,nextBond);
+  return {level:cur.level,bond:nextBond,tier:nextTier,tierUp:nextTier>cur.tier};
+}
+
 export function eligibleMount(account,pets,key){
   if(key==='cloud')return true;
+  if(mounts[key]?.gacha)return false;
   const ids=Object.keys(pets);
   return key==='moon'?ids.length>=3:key==='frost'&&ids.some(id=>account.companions?.[id]?.stars===3);
 }
@@ -64,8 +125,179 @@ export function selectMount(account,pets,key,previous){
   }
   stable.active=key;account.stable=stable;
 }
+
+const gachaPool=Object.entries(mounts).filter(([,m])=>m.gacha);
+const epicPool=gachaPool.filter(([,m])=>['epic','legendary','mythic'].includes(m.rarity));
+function pickWeighted(pool,rng){
+  const total=pool.reduce((s,[,m])=>s+m.weight,0);
+  let r=Math.min(0.999999999,Math.max(0,rng()))*total;
+  for(const [id,m] of pool){r-=m.weight;if(r<0)return id}
+  return pool.at(-1)[0];
+}
+export function pullMountGacha(account,count=1,rng=Math.random){
+  const cost=GACHA_COSTS[count];
+  if(!cost)throw Error('不支援的抽獎次數。');
+  if(!((account.kafra??0)>=cost))throw Error('卡普拉點數不足。');
+  account.kafra-=cost;
+  const stable=account.stable??={owned:[],active:null};
+  const gacha=stable.gacha??={pity:0,shards:0,pulls:0};
+  const results=[];
+  for(let i=0;i<count;i++){
+    const guaranteed=gacha.pity>=GACHA_PITY-1;
+    let pool=guaranteed?epicPool:gachaPool;
+    if(guaranteed){
+      const unowned=epicPool.filter(([id])=>!stable.owned.includes(id));
+      if(unowned.length)pool=unowned;
+    }
+    const id=pickWeighted(pool,rng);
+    const m=mounts[id];
+    const isEpicPlus=['epic','legendary','mythic'].includes(m.rarity);
+    gacha.pulls+=1;
+    gacha.pity=isEpicPlus?0:gacha.pity+1;
+    const duplicate=stable.owned.includes(id);
+    if(duplicate)gacha.shards+=m.shards;
+    else stable.owned.push(id);
+    results.push({id,name:m.name,rarity:m.rarity,duplicate,shards:duplicate?m.shards:0,guaranteed});
+  }
+  return {results,pity:gacha.pity,shards:gacha.shards,pulls:gacha.pulls};
+}
+export function exchangeMountShard(account,target){
+  const stable=account.stable??={owned:[],active:null};
+  const gacha=stable.gacha??={pity:0,shards:0,pulls:0};
+  if(target==='dust'){
+    if(gacha.shards<SHARD_DUST_COST)throw Error('坐騎碎片不足。');
+    gacha.shards-=SHARD_DUST_COST;
+    account.cardDust=(account.cardDust??0)+SHARD_DUST_GAIN;
+    return {kind:'dust',gain:SHARD_DUST_GAIN,shards:gacha.shards};
+  }
+  const m=Object.hasOwn(mounts,target)?mounts[target]:null;
+  if(!m||!m.gacha)throw Error('無效兌換項目。');
+  if(stable.owned.includes(target))throw Error('已收藏此坐騎。');
+  if(gacha.shards<m.exchange)throw Error('坐騎碎片不足。');
+  gacha.shards-=m.exchange;
+  stable.owned.push(target);
+  return {kind:'mount',id:target,name:m.name,shards:gacha.shards};
+}
+
 export function validStable(s){
-  return s===undefined||!!s&&Array.isArray(s.owned)&&s.owned.length<=Object.keys(mounts).length&&
-    new Set(s.owned).size===s.owned.length&&s.owned.every(id=>typeof id==='string'&&Object.hasOwn(mounts,id))&&
-    (s.active===null||s.owned.includes(s.active));
+  if(s===undefined)return true;
+  if(!s||typeof s!=='object'||Array.isArray(s))return false;
+  if(!Array.isArray(s.owned)||s.owned.length>Object.keys(mounts).length||
+    new Set(s.owned).size!==s.owned.length||!s.owned.every(id=>typeof id==='string'&&Object.hasOwn(mounts,id))||
+    !(s.active===null||s.owned.includes(s.active)))return false;
+  if(s.growth!==undefined){
+    if(!s.growth||typeof s.growth!=='object'||Array.isArray(s.growth))return false;
+    for(const [id,g] of Object.entries(s.growth)){
+      if(!Object.hasOwn(mounts,id)||!g||typeof g!=='object'||Array.isArray(g))return false;
+      if(!Number.isSafeInteger(g.level)||g.level<1||g.level>MOUNT_MAX_LEVEL)return false;
+      if(!Number.isSafeInteger(g.bond)||g.bond<0||g.bond>MOUNT_MAX_BOND)return false;
+    }
+  }
+  if(s.gacha!==undefined){
+    const g=s.gacha;
+    if(!g||typeof g!=='object'||Array.isArray(g))return false;
+    if(!Number.isSafeInteger(g.pity)||g.pity<0||g.pity>=GACHA_PITY)return false;
+    if(!Number.isSafeInteger(g.shards)||g.shards<0)return false;
+    if(!Number.isSafeInteger(g.pulls)||g.pulls<0)return false;
+  }
+  return true;
+}
+
+// Batch 59: Pet Expedition (offline real-time dispatch).
+export const MAX_EXPEDITIONS=2;
+export const expeditionRoutes={
+  field:{name:'普隆德拉巡邏',minutes:15,kafra:60,dust:12,shards:0,mountShards:0,intimacy:25,desc:'南門原野短程巡查，穩定帶回卡普拉與卡塵。'},
+  ruins:{name:'古城遺跡探索',minutes:60,kafra:180,dust:35,shards:0,mountShards:5,intimacy:60,desc:'深入克雷斯特漢姆外圍，額外帶回坐騎碎片。'},
+  abyss:{name:'深淵裂隙採集',minutes:180,kafra:420,dust:90,shards:1,mountShards:12,intimacy:120,desc:'探索星隙礦脈，可取得星核碎片與大量卡塵。'},
+  glacier:{name:'極光冰原遠征',minutes:360,kafra:800,dust:160,shards:2,mountShards:25,intimacy:200,desc:'長途遠征冰原秘境，帶回豐厚養成與打造素材。'}
+};
+export function expeditionBonus(account,petId){
+  const p=account?.companions?.[petId];
+  const rank=p?.rank??0,stars=p?.stars??0;
+  return +(1+(rank+stars)*.1).toFixed(2);
+}
+export function startExpedition(account,pets,routeId,petId,now=Date.now()){
+  const route=Object.hasOwn(expeditionRoutes,routeId)?expeditionRoutes[routeId]:null;
+  if(!route)throw Error('無效的遠征路線。');
+  if(!petId||!pets?.[petId])throw Error('請選擇已擁有的寵物。');
+  const state=account.expedition??={slots:[]};
+  if(state.slots.length>=MAX_EXPEDITIONS)throw Error('遠征佇列已滿（最多 '+MAX_EXPEDITIONS+' 組）。');
+  if(state.slots.some(s=>s.pet===petId))throw Error('此寵物正在遠征中。');
+  const entry={route:routeId,pet:petId,startedAt:now,endsAt:now+route.minutes*60000};
+  state.slots.push(entry);
+  return entry;
+}
+export function claimExpedition(account,collection,index,now=Date.now()){
+  const slots=account.expedition?.slots;
+  const entry=slots?.[index];
+  if(!entry)throw Error('找不到該遠征紀錄。');
+  if(now<entry.endsAt)throw Error('遠征尚未完成。');
+  const route=expeditionRoutes[entry.route];
+  if(!route)throw Error('無效的遠征路線。');
+  const mult=expeditionBonus(account,entry.pet);
+  const reward={
+    kafra:Math.round(route.kafra*mult),
+    dust:Math.round(route.dust*mult),
+    shards:route.shards,
+    mountShards:route.mountShards,
+    intimacy:route.intimacy,
+    pet:entry.pet,
+    mult
+  };
+  account.kafra=(account.kafra??0)+reward.kafra;
+  account.cardDust=(account.cardDust??0)+reward.dust;
+  if(reward.shards>0){
+    const adv=account.adventure??={shards:0,capes:[],titles:[],rift:null};
+    adv.shards=(adv.shards??0)+reward.shards;
+  }
+  if(reward.mountShards>0){
+    const stable=account.stable??={owned:[],active:null};
+    const gacha=stable.gacha??={pity:0,shards:0,pulls:0};
+    gacha.shards+=reward.mountShards;
+  }
+  if(collection?.pets?.[entry.pet]){
+    collection.pets[entry.pet].intimacy=Math.min(1000,(collection.pets[entry.pet].intimacy??0)+reward.intimacy);
+  }
+  slots.splice(index,1);
+  return reward;
+}
+export function cancelExpedition(account,index){
+  const slots=account.expedition?.slots;
+  if(!slots?.[index])throw Error('找不到該遠征紀錄。');
+  slots.splice(index,1);
+}
+export function validExpedition(exp){
+  if(exp===undefined)return true;
+  if(!exp||typeof exp!=='object'||Array.isArray(exp)||!Array.isArray(exp.slots)||exp.slots.length>MAX_EXPEDITIONS)return false;
+  const seen=new Set();
+  for(const s of exp.slots){
+    if(!s||typeof s!=='object'||Array.isArray(s))return false;
+    if(typeof s.route!=='string'||!Object.hasOwn(expeditionRoutes,s.route))return false;
+    if(typeof s.pet!=='string'||!s.pet||seen.has(s.pet))return false;
+    seen.add(s.pet);
+    if(!Number.isSafeInteger(s.startedAt)||!Number.isSafeInteger(s.endsAt)||s.endsAt<=s.startedAt)return false;
+  }
+  return true;
+}
+
+// Batch 60: Pet Collection Bonds.
+export const petBonds=[
+  ['波利家族',['poring','drops','poporing','mastering'],'maxHpPct',.04],
+  ['草原萌友',['lunatic','picky','savage_babe','rocker'],'speedMult',.04],
+  ['森林精靈',['willow','spore','poison_spore','smokie'],'haste',.03],
+  ['東方異聞',['munak','bon_gun','sohee','nine_tail'],'critChance',.03],
+  ['幽冥宮廷',['whisper','alice','aliza','zealotus'],'damageReduction',.03],
+  ['霸主威儀',['maya','phreeoni','garm'],'bossEliteMult',.08]
+];
+export function activePetBonds(pets){
+  const owned=new Set(Array.isArray(pets)?pets:Object.keys(pets??{}));
+  const stats={},unlocked=[];
+  for(const [name,ids,stat,value] of petBonds){
+    const active=ids.every(id=>owned.has(id));
+    if(active){
+      stats[stat]=(stats[stat]??0)+value;
+      unlocked.push(name);
+    }
+  }
+  return {unlocked,stats};
 }

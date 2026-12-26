@@ -1,4 +1,10 @@
-import {mounts,eligibleMount,petSkill,sourceOf,starCosts,raiseStar} from './companions-core.mjs';
+import {
+  mounts,rarityLabels,eligibleMount,mountGrowth,upgradeMount,nurtureMount,
+  GACHA_COSTS,GACHA_PITY,SHARD_DUST_COST,SHARD_DUST_GAIN,pullMountGacha,exchangeMountShard,
+  MAX_EXPEDITIONS,expeditionRoutes,expeditionBonus,startExpedition,claimExpedition,cancelExpedition,
+  petBonds,activePetBonds,petSkill,sourceOf,starCosts,raiseStar
+} from './companions-core.mjs';
+import {statNames} from './ascension-core.mjs';
 
 function el(tag,text,cls){
   const node=document.createElement(tag);
@@ -9,7 +15,16 @@ function el(tag,text,cls){
 function portrait(src){
   const img=el('img');img.alt='';img.src=src;return img;
 }
-export function showCompanions(api,id,modal,ready,initial){
+function formatRemain(ms){
+  const sec=Math.max(0,Math.ceil(ms/1000));
+  const h=Math.floor(sec/3600),m=Math.floor((sec%3600)/60),s=sec%60;
+  return h?`${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`:`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+function formatStat(stat,value){
+  return `${statNames[stat]??stat} +${Math.round(value*1000)/10}%`;
+}
+
+export function showCompanions(api,id,modal,ready,initial=0){
   ready();
   const {body,dialog,actions}=modal('寵物與坐騎');
   dialog.classList.add('pet-atlas');
@@ -17,7 +32,10 @@ export function showCompanions(api,id,modal,ready,initial){
   const nav=el('nav'),panel=el('section'),status=el('span');
   status.setAttribute('role','status');actions.prepend(status);
   body.append(nav,panel);
-  let selected=api.petId(api.character(id)),busy=false;
+  let selected=api.petId(api.character(id)),busy=false,lastPulls=[],timer=0;
+  const clearTimer=()=>{if(timer){clearInterval(timer);timer=0}};
+  dialog.addEventListener('close',clearTimer,{once:true});
+
   const button=(label,fn,disabled=false)=>{
     const b=el('button',label,'ro-btn small');b.type='button';b.disabled=disabled;
     b.onclick=async()=>{
@@ -28,28 +46,270 @@ export function showCompanions(api,id,modal,ready,initial){
     };
     return b;
   };
+
   function page(index){
+    clearTimer();
     for(const [i,b] of [...nav.children].entries())b.setAttribute('aria-pressed',String(index===i));
     panel.replaceChildren();panel.scrollTop=0;
-    if(index===1)stable();else book();
+    if(index===1)stable();
+    else if(index===2)gacha();
+    else if(index===3)expedition();
+    else if(index===4)bonds();
+    else book();
   }
+
   function stable(){
     const account=api.account(),pets=api.pets(),s=account.stable??{owned:[],active:null};
-    panel.append(el('p','收藏 '+s.owned.length+' / 3　·　全職業共用，噴泉廣場移速 +20%。離開廣場恢復職業外觀與戰鬥能力。'));
+    const total=Object.keys(mounts).length;
+    panel.append(el('p',`收藏 ${s.owned.length} / ${total}　·　卡普拉 ${account.kafra??0}　·　卡塵 ${account.cardDust??0}　·　全職業共用，養成可提升廣場移速與外觀階段（不影響戰鬥平衡）。`));
     for(const [key,m] of Object.entries(mounts)){
-      const row=el('div',null,'stable-row'),desc=el('div'),active=s.active===key,owned=s.owned.includes(key);
+      const row=el('div',null,'stable-row'),desc=el('div'),ctrls=el('div',null,'stable-actions');
+      const active=s.active===key,owned=s.owned.includes(key);
       const available=owned||eligibleMount(account,pets,key);
-      desc.append(el('b',m.name),el('small',owned?'已收藏':m.rule));
+      const g=mountGrowth(account,key);
+      const title=el('div',null,'mount-head');
+      title.append(el('b',m.name),el('span',rarityLabels[m.rarity]??m.rarity,`rarity-tag r-${m.rarity}`));
+      if(owned)title.append(el('span',`${g.tierName}${g.tier===2?' ✦':g.tier===1?' ★':''}`,`tier-tag t-${g.tier}`));
+      desc.append(title);
+      if(owned){
+        const spd=Math.round((g.speed-1)*100);
+        desc.append(el('small',`Lv.${g.level} / 10　·　親密度 ${g.bond} / 1000　·　廣場移速 +${spd}%`));
+        const hint=g.tier===0?'Lv.5 或親密 500 解鎖「靈輝」外觀':g.tier===1?'Lv.10 且親密 900 解鎖「覺醒」外觀':'已達最高「覺醒」外觀！';
+        desc.append(el('small',hint,'muted-note'));
+      }else{
+        desc.append(el('small',m.rule));
+      }
       const here=api.canRide(id);
       const act=button(!here?'回廣場使用':active?'下馬':owned?'騎乘':available?'領取並騎乘':'未解鎖',async()=>{
         status.textContent='正在整備…';
         await api.changeRide(id,active?null:key,s.active);
         status.textContent=active?'已下馬':'已騎乘 '+m.name;page(1);
       },!here||!available);
-      row.append(portrait(api.portrait(m.sheet)),desc,act);
+      ctrls.append(act);
+      if(owned){
+        const upLabel=g.nextCost?`升級 (${g.nextCost.kafra}K/${g.nextCost.dust}塵)`:'已滿級';
+        ctrls.append(button(upLabel,async()=>{
+          const acc=api.account();
+          const res=upgradeMount(acc,key,g.level);
+          api.saveAccount(acc);
+          if(active)await api.refreshRide?.(id);
+          if(res.tierUp)celebratePet(dialog);
+          status.textContent=res.tierUp?`${m.name} 升至 Lv.${res.level}，解鎖新外觀！`:`${m.name} 升至 Lv.${res.level}（親密 +60）`;
+          page(1);
+        },!g.nextCost));
+        ctrls.append(button(g.bond>=1000?'親密滿':`撫摸 (${g.feedCost}K)`,async()=>{
+          const acc=api.account();
+          const res=nurtureMount(acc,key);
+          api.saveAccount(acc);
+          if(active)await api.refreshRide?.(id);
+          if(res.tierUp)celebratePet(dialog);
+          status.textContent=res.tierUp?`${m.name} 親密度 ${res.bond}，解鎖新外觀！`:`${m.name} 親密度提升至 ${res.bond}`;
+          page(1);
+        },g.bond>=1000));
+      }
+      row.append(portrait(api.portrait(m.sheet)),desc,ctrls);
       row.classList.toggle('riding',active);panel.append(row);
     }
   }
+
+  function gacha(){
+    const account=api.account(),s=account.stable??{owned:[],active:null},g=s.gacha??{pity:0,shards:0,pulls:0};
+    const head=el('div',null,'gacha-banner');
+    head.append(
+      el('p',`卡普拉 ${account.kafra??0}　·　坐騎碎片 ${g.shards}　·　累計 ${g.pulls} 抽　·　保底 ${g.pity} / ${GACHA_PITY}`),
+      el('small','每第 10 抽必得史詩以上坐騎（優先未收藏）。重複坐騎自動轉為坐騎碎片，可直接兌換指定坐騎或卡塵。')
+    );
+    const bar=el('div',null,'gacha-btns');
+    const doPull=n=>{
+      const acc=api.account();
+      const res=pullMountGacha(acc,n);
+      api.saveAccount(acc);
+      lastPulls=res.results;
+      if(res.results.some(r=>!r.duplicate||['epic','legendary','mythic'].includes(r.rarity)))celebratePet(dialog);
+      const news=res.results.filter(r=>!r.duplicate).map(r=>r.name);
+      status.textContent=news.length?`獲得新坐騎：${news.join('、')}！`:`獲得 ${res.results.reduce((sum,r)=>sum+r.shards,0)} 坐騎碎片。`;
+      page(2);
+    };
+    bar.append(
+      button(`單抽 · ${GACHA_COSTS[1]} 卡普拉`,()=>doPull(1),(account.kafra??0)<GACHA_COSTS[1]),
+      button(`五連抽 · ${GACHA_COSTS[5]} 卡普拉`,()=>doPull(5),(account.kafra??0)<GACHA_COSTS[5])
+    );
+    head.append(bar);
+    panel.append(head);
+
+    if(lastPulls.length){
+      const box=el('div',null,'gacha-results');
+      for(const r of lastPulls){
+        const chip=el('div',null,`gacha-chip r-${r.rarity}`);
+        chip.append(
+          portrait(api.portrait(mounts[r.id].sheet)),
+          el('b',r.name),
+          el('small',r.duplicate?`重複 → +${r.shards} 碎片`:(r.guaranteed?'保底獲得！':'新收藏！'))
+        );
+        box.append(chip);
+      }
+      panel.append(box);
+    }
+
+    panel.append(el('h2','坐騎碎片兌換'));
+    for(const [key,m] of Object.entries(mounts)){
+      if(!m.gacha)continue;
+      const owned=s.owned.includes(key);
+      const row=el('div',null,'stable-row');
+      const desc=el('div');
+      const title=el('div',null,'mount-head');
+      title.append(el('b',m.name),el('span',rarityLabels[m.rarity],`rarity-tag r-${m.rarity}`));
+      desc.append(title,el('small',owned?'已收藏（抽中重複可得 '+m.shards+' 碎片）':`需 ${m.exchange} 坐騎碎片直接兌換`));
+      const act=button(owned?'已收藏':`兌換 · ${m.exchange} 碎片`,()=>{
+        const acc=api.account();
+        exchangeMountShard(acc,key);
+        api.saveAccount(acc);
+        celebratePet(dialog);
+        status.textContent=`成功兌換 ${m.name}！`;
+        page(2);
+      },owned||g.shards<m.exchange);
+      row.append(portrait(api.portrait(m.sheet)),desc,act);
+      panel.append(row);
+    }
+    const dustRow=el('div',null,'stable-row');
+    const dustDesc=el('div');
+    dustDesc.append(el('b',`卡塵補給包（+${SHARD_DUST_GAIN} 卡塵）`),el('small',`消耗 ${SHARD_DUST_COST} 坐騎碎片，隨時可換取寵物與坐騎養成卡塵。`));
+    dustRow.append(dustDesc,button(`兌換 · ${SHARD_DUST_COST} 碎片`,()=>{
+      const acc=api.account();
+      exchangeMountShard(acc,'dust');
+      api.saveAccount(acc);
+      status.textContent=`已兌換 ${SHARD_DUST_GAIN} 卡塵！`;
+      page(2);
+    },g.shards<SHARD_DUST_COST));
+    panel.append(dustRow);
+  }
+
+  function expedition(){
+    const account=api.account(),pets=api.pets(),slots=account.expedition?.slots??[];
+    const now=Date.now();
+    panel.append(el('p',`進行中 ${slots.length} / ${MAX_EXPEDITIONS}　·　派遣寵物離線探索，高培養與高星級寵物可提升卡普拉與卡塵收益（最高 +60%）。`));
+
+    const countdowns=[];
+    if(slots.length){
+      panel.append(el('h2','進行中的遠征'));
+      slots.forEach((slot,index)=>{
+        const route=expeditionRoutes[slot.route];
+        const row=el('div',null,'stable-row');
+        const desc=el('div');
+        const readyNow=now>=slot.endsAt;
+        const mult=expeditionBonus(account,slot.pet);
+        const timeEl=el('small',readyNow?'已完成！可以領取獎勵':'剩餘 '+formatRemain(slot.endsAt-now));
+        countdowns.push({el:timeEl,endsAt:slot.endsAt});
+        desc.append(el('b',`${route?.name??slot.route} · ${api.petName(slot.pet)} (×${mult})`),timeEl);
+        const ctrls=el('div',null,'stable-actions');
+        if(readyNow){
+          ctrls.append(button('領取獎勵',()=>{
+            const acc=api.account(),col={pets:api.pets()};
+            const res=claimExpedition(acc,col,index,Date.now());
+            api.saveAccount(acc);
+            api.savePets?.(col);
+            celebratePet(dialog);
+            const parts=[`+${res.kafra} 卡普拉`,`+${res.dust} 卡塵`];
+            if(res.shards)parts.push(`+${res.shards} 星核碎片`);
+            if(res.mountShards)parts.push(`+${res.mountShards} 坐騎碎片`);
+            parts.push(`親密 +${res.intimacy}`);
+            status.textContent='遠征完成：'+parts.join('、');
+            page(3);
+          }));
+        }else{
+          ctrls.append(button('撤回',()=>{
+            if(!confirm('提前撤回將無法獲得本次遠征獎勵，確定撤回？'))return;
+            const acc=api.account();
+            cancelExpedition(acc,index);
+            api.saveAccount(acc);
+            status.textContent='已撤回遠征。';
+            page(3);
+          }));
+        }
+        row.classList.toggle('riding',readyNow);
+        row.append(portrait(api.portrait(slot.pet+'_pet')),desc,ctrls);
+        panel.append(row);
+      });
+    }
+
+    const busyPets=new Set(slots.map(s=>s.pet));
+    const freePets=Object.keys(pets).filter(pid=>!busyPets.has(pid));
+    panel.append(el('h2','派遣新遠征'));
+    if(!Object.keys(pets).length){
+      panel.append(el('p','尚未擁有任何寵物，先去取得一隻寵物再來派遣吧！'));
+    }else{
+      const picker=el('select');picker.setAttribute('aria-label','選擇派遣寵物');
+      for(const pid of freePets){
+        const mult=expeditionBonus(account,pid);
+        picker.add(new Option(`${api.petName(pid)}（親密 ${pets[pid].intimacy??0} · 收益 ×${mult}）`,pid));
+      }
+      if(!freePets.length)picker.add(new Option('所有寵物皆已出發',''));
+      const pickRow=el('div',null,'atlas-search');
+      pickRow.append(el('span','派遣寵物：'),picker);
+      panel.append(pickRow);
+
+      for(const [routeId,r] of Object.entries(expeditionRoutes)){
+        const row=el('div',null,'stable-row'),desc=el('div');
+        const rewards=[`${r.kafra} 卡普拉`,`${r.dust} 卡塵`];
+        if(r.shards)rewards.push(`${r.shards} 星核碎片`);
+        if(r.mountShards)rewards.push(`${r.mountShards} 坐騎碎片`);
+        rewards.push(`親密 +${r.intimacy}`);
+        desc.append(
+          el('b',`${r.name}（${r.minutes>=60?(r.minutes/60)+' 小時':r.minutes+' 分鐘'}）`),
+          el('small',r.desc),
+          el('small','基礎獎勵：'+rewards.join(' · '),'muted-note')
+        );
+        const canSend=slots.length<MAX_EXPEDITIONS&&freePets.length>0;
+        const sendBtn=button('派遣',()=>{
+          const acc=api.account();
+          startExpedition(acc,api.pets(),routeId,picker.value,Date.now());
+          api.saveAccount(acc);
+          status.textContent=`已派遣 ${api.petName(picker.value)} 前往${r.name}！`;
+          page(3);
+        },!canSend);
+        row.append(desc,sendBtn);
+        panel.append(row);
+      }
+    }
+
+    if(countdowns.length){
+      timer=setInterval(()=>{
+        const t=Date.now();
+        let anyDone=false;
+        for(const c of countdowns){
+          if(t>=c.endsAt){c.el.textContent='已完成！可以領取獎勵';anyDone=true}
+          else c.el.textContent='剩餘 '+formatRemain(c.endsAt-t);
+        }
+        if(anyDone){clearTimer();if(dialog.open)page(3)}
+      },1000);
+    }
+  }
+
+  function bonds(){
+    const pets=api.pets(),{unlocked,stats}=activePetBonds(pets);
+    const statList=Object.entries(stats).map(([k,v])=>formatStat(k,v)).join(' · ');
+    panel.append(el('p',`已啟用 ${unlocked.length} / ${petBonds.length} 組寵物羈絆　·　收齊指定寵物自動生效於全帳號角色戰鬥能力。`));
+    if(statList)panel.append(el('p','目前總加成：'+statList,'bond-summary'));
+    for(const [name,ids,stat,value] of petBonds){
+      const have=ids.filter(pid=>!!pets[pid]).length;
+      const done=have===ids.length;
+      const card=el('div',null,'stable-row bond-card');
+      card.classList.toggle('riding',done);
+      const desc=el('div');
+      const head=el('div',null,'mount-head');
+      head.append(el('b',(done?'✓ ':'○ ')+name),el('span',formatStat(stat,value),done?'tier-tag t-2':'tier-tag t-0'),el('small',`${have} / ${ids.length}`));
+      const chips=el('div',null,'bond-pets');
+      for(const pid of ids){
+        const chip=button((pets[pid]?'✓ ':'')+api.petName(pid),()=>{selected=pid;page(0)});
+        chip.classList.toggle('locked',!pets[pid]);
+        chips.append(chip);
+      }
+      desc.append(head,chips);
+      card.append(desc);
+      panel.append(card);
+    }
+  }
+
   function book(){
     const pets=api.pets(),rows=api.petCatalog(),count=rows.filter(p=>pets[p.id]).length;
     const owned=el('select');owned.setAttribute('aria-label','收藏篩選');
@@ -92,22 +352,33 @@ export function showCompanions(api,id,modal,ready,initial){
       }
       show(shown.find(p=>p.id===selected)??shown[0]);
       const focus=grid.querySelector('[aria-pressed=true]');
-      grid.scrollTop=focus.offsetTop;
+      if(focus)grid.scrollTop=focus.offsetTop;
     };
     query.oninput=owned.onchange=filter;filter();
   }
-  nav.append(button('寵物圖鑑',()=>page(0)),button('坐騎收藏',()=>page(1)));
+
+  nav.append(
+    button('寵物圖鑑',()=>page(0)),
+    button('坐騎養成',()=>page(1)),
+    button('坐騎扭蛋',()=>page(2)),
+    button('寵物遠征',()=>page(3)),
+    button('寵物羈絆',()=>page(4))
+  );
   page(initial);
   return dialog;
 }
 
-export function mountActor(player,key,create){
+export function mountActor(player,key,create,growth){
   if(!key)return;
   const m=mounts[key],ride=create(m.sheet);
-  ride.scale.set(m.scale);
-  if(key==='frost')ride.tint=0x92d9ff;
+  const tier=growth?.tier??0;
+  const speed=growth?.speed??1.2;
+  const baseScale=m.scale*(tier===2?1.12:tier===1?1.06:1);
+  ride.scale.set(baseScale);
+  const baseTint=m.tint??(tier===2?0xffe8a3:tier===1?0xd8f0ff:0xffffff);
+  if(m.tint||tier>0)ride.tint=baseTint;
   player.view.addChildAt(ride,player.view.getChildIndex(player.sprite));
-  player.ride={sprite:ride,lift:m.lift,time:0};
+  player.ride={sprite:ride,lift:m.lift,time:0,speed,tier,baseScale,baseTint};
 }
 export function updateRider(p,dt,x,y){
   const ride=p.ride,moving=!!(x||y);
@@ -117,6 +388,14 @@ export function updateRider(p,dt,x,y){
   if(sprite.actionName!==pose)sprite.play(pose);
   sprite.dir=p.sprite.dir;sprite.update(dt*1000);
   ride.time+=dt*(moving?13:4);
+  if(ride.tier>=1&&sprite.scale?.set){
+    const pulse=1+Math.sin(ride.time*.45)*(ride.tier===2?.03:.018);
+    sprite.scale.set((ride.baseScale??1)*pulse);
+  }
+  if(ride.tier===2){
+    const phase=Math.sin(ride.time*.6);
+    sprite.tint=phase>0.35?0xfff2b2:phase<-0.35?0xc8f4ff:ride.baseTint;
+  }
   p.sprite.y=-ride.lift+Math.sin(ride.time)*(moving?2:1);
   if(p.seasonCape)p.seasonCape.y=p.sprite.y-1;
 }
