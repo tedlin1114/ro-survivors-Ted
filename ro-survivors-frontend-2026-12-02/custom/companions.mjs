@@ -1,5 +1,7 @@
 import {
   mounts,rarityLabels,eligibleMount,mountGrowth,upgradeMount,nurtureMount,
+  mountBonds,activeMountBonds,mountAuras,mountTrails,eligibleMountCosmetic,mountStyle,setMountStyle,
+  RACE_CHECKPOINTS,RACE_REWARDS,raceDayKey,settleMountRace,
   GACHA_COSTS,GACHA_PITY,SHARD_DUST_COST,SHARD_DUST_GAIN,pullMountGacha,exchangeMountShard,
   MAX_EXPEDITIONS,expeditionRoutes,expeditionBonus,startExpedition,claimExpedition,cancelExpedition,
   petBonds,activePetBonds,petSkill,sourceOf,starCosts,raiseStar
@@ -22,6 +24,9 @@ function formatRemain(ms){
   return h?`${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`:`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
 }
 function formatStat(stat,value){
+  if(stat==='pickupRadius')return `拾取範圍 +${value}`;
+  if(stat==='discovery')return `尋寶掉率 +${Math.round(value*100)}%`;
+  if(stat==='expMult')return `經驗 +${Math.round(value*100)}%`;
   return `${statNames[stat]??stat} +${Math.round(value*1000)/10}%`;
 }
 
@@ -54,15 +59,31 @@ export function showCompanions(api,id,modal,ready,initial=0){
     panel.replaceChildren();panel.scrollTop=0;
     if(index===1)stable();
     else if(index===2)gacha();
-    else if(index===3)expedition();
-    else if(index===4)bonds();
+    else if(index===3)cosmetics();
+    else if(index===4)expedition();
+    else if(index===5)bonds();
     else book();
   }
 
   function stable(){
     const account=api.account(),pets=api.pets(),s=account.stable??{owned:[],active:null};
     const total=Object.keys(mounts).length;
-    panel.append(el('p',`收藏 ${s.owned.length} / ${total}　·　卡普拉 ${account.kafra??0}　·　卡塵 ${account.cardDust??0}　·　全職業共用，養成可提升廣場移速與外觀階段（不影響戰鬥平衡）。`));
+    const race=s.race??{bestMs:0,lastDay:0,wins:0};
+    const doneToday=race.lastDay===raceDayKey();
+    const raceBanner=el('div',null,'gacha-banner');
+    const bestText=race.bestMs?`最佳紀錄 ${(race.bestMs/1000).toFixed(1)} 秒`:'尚未挑戰';
+    raceBanner.append(
+      el('p',`收藏 ${s.owned.length} / ${total}　·　卡普拉 ${account.kafra??0}　·　卡塵 ${account.cardDust??0}`),
+      el('small',`🏁 普隆德拉坐騎競速：${bestText}（${doneToday?'今日獎勵已領，可續刷紀錄':'今日首通可獲 8–20 坐騎碎片與卡普拉'}）`)
+    );
+    const raceBtn=button(api.canRide(id)?(s.active?'開始廣場坐騎競速（8 檢查點）':'請先騎乘任一坐騎後競速'):'回廣場開始競速',()=>{
+      if(!s.active)throw Error('請先騎乘任一坐騎再開始競速。');
+      dialog.close();
+      api.startMountRace?.(id);
+    },!api.canRide(id)||!s.active);
+    raceBanner.append(raceBtn);
+    panel.append(raceBanner);
+
     for(const [key,m] of Object.entries(mounts)){
       const row=el('div',null,'stable-row'),desc=el('div'),ctrls=el('div',null,'stable-actions');
       const active=s.active===key,owned=s.owned.includes(key);
@@ -75,7 +96,7 @@ export function showCompanions(api,id,modal,ready,initial=0){
       if(owned){
         const spd=Math.round((g.speed-1)*100);
         desc.append(el('small',`Lv.${g.level} / 10　·　親密度 ${g.bond} / 1000　·　廣場移速 +${spd}%`));
-        const hint=g.tier===0?'Lv.5 或親密 500 解鎖「靈輝」外觀':g.tier===1?'Lv.10 且親密 900 解鎖「覺醒」外觀':'已達最高「覺醒」外觀！';
+        const hint=g.tier===0?'Lv.5 或親密 500 解鎖「靈輝」階段':g.tier===1?'Lv.10 且親密 900 解鎖「覺醒」階段':'已達最高「覺醒」階段！';
         desc.append(el('small',hint,'muted-note'));
       }else{
         desc.append(el('small',m.rule));
@@ -95,7 +116,7 @@ export function showCompanions(api,id,modal,ready,initial=0){
           api.saveAccount(acc);
           if(active)await api.refreshRide?.(id);
           if(res.tierUp)celebratePet(dialog);
-          status.textContent=res.tierUp?`${m.name} 升至 Lv.${res.level}，解鎖新外觀！`:`${m.name} 升至 Lv.${res.level}（親密 +60）`;
+          status.textContent=res.tierUp?`${m.name} 升至 Lv.${res.level}，進階新階段！`:`${m.name} 升至 Lv.${res.level}（親密 +60）`;
           page(1);
         },!g.nextCost));
         ctrls.append(button(g.bond>=1000?'親密滿':`撫摸 (${g.feedCost}K)`,async()=>{
@@ -104,7 +125,7 @@ export function showCompanions(api,id,modal,ready,initial=0){
           api.saveAccount(acc);
           if(active)await api.refreshRide?.(id);
           if(res.tierUp)celebratePet(dialog);
-          status.textContent=res.tierUp?`${m.name} 親密度 ${res.bond}，解鎖新外觀！`:`${m.name} 親密度提升至 ${res.bond}`;
+          status.textContent=res.tierUp?`${m.name} 親密度 ${res.bond}，進階新階段！`:`${m.name} 親密度提升至 ${res.bond}`;
           page(1);
         },g.bond>=1000));
       }
@@ -118,7 +139,7 @@ export function showCompanions(api,id,modal,ready,initial=0){
     const head=el('div',null,'gacha-banner');
     head.append(
       el('p',`卡普拉 ${account.kafra??0}　·　坐騎碎片 ${g.shards}　·　累計 ${g.pulls} 抽　·　保底 ${g.pity} / ${GACHA_PITY}`),
-      el('small','每第 10 抽必得史詩以上坐騎（優先未收藏）。重複坐騎自動轉為坐騎碎片，可直接兌換指定坐騎或卡塵。')
+      el('small','每第 10 抽必得史詩以上坐騎（優先未收藏）。重複坐騎自動轉為坐騎碎片，可直接兌換任意指定坐騎或卡塵。')
     );
     const bar=el('div',null,'gacha-btns');
     const doPull=n=>{
@@ -154,13 +175,13 @@ export function showCompanions(api,id,modal,ready,initial=0){
 
     panel.append(el('h2','坐騎碎片兌換'));
     for(const [key,m] of Object.entries(mounts)){
-      if(!m.gacha)continue;
+      if(!m.exchange)continue;
       const owned=s.owned.includes(key);
       const row=el('div',null,'stable-row');
       const desc=el('div');
       const title=el('div',null,'mount-head');
       title.append(el('b',m.name),el('span',rarityLabels[m.rarity],`rarity-tag r-${m.rarity}`));
-      desc.append(title,el('small',owned?'已收藏（抽中重複可得 '+m.shards+' 碎片）':`需 ${m.exchange} 坐騎碎片直接兌換`));
+      desc.append(title,el('small',owned?'已收藏（抽中重複可得 '+(m.shards??0)+' 碎片）':`需 ${m.exchange} 坐騎碎片直接兌換`));
       const act=button(owned?'已收藏':`兌換 · ${m.exchange} 碎片`,()=>{
         const acc=api.account();
         exchangeMountShard(acc,key);
@@ -185,10 +206,68 @@ export function showCompanions(api,id,modal,ready,initial=0){
     panel.append(dustRow);
   }
 
+  function cosmetics(){
+    const account=api.account(),st=mountStyle(account);
+    panel.append(el('p','自訂腳下光環與奔跑拖尾（保留 100% 坐騎純淨原色），並可開關單人關卡的戰前騎乘登場演出。'));
+
+    // Entrance showcase toggle
+    const entRow=el('div',null,'stable-row');
+    const entDesc=el('div');
+    entDesc.append(el('b','戰前騎乘登場演出'),el('small','單人進入關卡或試煉時，開場 1.2 秒騎乘當前收藏坐騎疾馳入場（不影響騎士／十字軍大嘴鳥與戰鬥平衡）。'));
+    entRow.append(entDesc,button(st.entrance?'已開啟':'已關閉',()=>{
+      const acc=api.account();
+      const next=setMountStyle(acc,{entrance:!st.entrance});
+      api.saveAccount(acc);
+      status.textContent=next.entrance?'已開啟戰前騎乘登場演出':'已關閉戰前騎乘登場演出';
+      page(3);
+    }));
+    entRow.classList.toggle('riding',st.entrance);
+    panel.append(entRow);
+
+    panel.append(el('h2','腳下光環樣式'));
+    for(const [key,cfg] of Object.entries(mountAuras)){
+      const unlocked=eligibleMountCosmetic(account,'aura',key);
+      const active=st.aura===key;
+      const row=el('div',null,'stable-row');
+      const desc=el('div');
+      desc.append(el('b',cfg.name),el('small',unlocked?'已解鎖':cfg.rule,'muted-note'));
+      row.append(desc,button(active?'使用中':unlocked?'套用':'未解鎖',async()=>{
+        const acc=api.account();
+        setMountStyle(acc,{aura:key});
+        api.saveAccount(acc);
+        await api.refreshRide?.(id);
+        status.textContent=`已切換坐騎光環：${cfg.name}`;
+        page(3);
+      },active||!unlocked));
+      row.classList.toggle('riding',active);
+      panel.append(row);
+    }
+
+    panel.append(el('h2','廣場奔跑拖尾'));
+    for(const [key,cfg] of Object.entries(mountTrails)){
+      const unlocked=eligibleMountCosmetic(account,'trail',key);
+      const active=st.trail===key;
+      const row=el('div',null,'stable-row');
+      const desc=el('div');
+      desc.append(el('b',cfg.name),el('small',unlocked?'已解鎖':cfg.rule,'muted-note'));
+      row.append(desc,button(active?'使用中':unlocked?'套用':'未解鎖',async()=>{
+        const acc=api.account();
+        setMountStyle(acc,{trail:key});
+        api.saveAccount(acc);
+        await api.refreshRide?.(id);
+        status.textContent=`已切換奔跑拖尾：${cfg.name}`;
+        page(3);
+      },active||!unlocked));
+      row.classList.toggle('riding',active);
+      panel.append(row);
+    }
+  }
+
   function expedition(){
     const account=api.account(),pets=api.pets(),slots=account.expedition?.slots??[];
     const now=Date.now();
-    panel.append(el('p',`進行中 ${slots.length} / ${MAX_EXPEDITIONS}　·　派遣寵物離線探索，高培養與高星級寵物可提升卡普拉與卡塵收益（最高 +60%）。`));
+    const mountBondExp=activeMountBonds(account).expeditionMult;
+    panel.append(el('p',`進行中 ${slots.length} / ${MAX_EXPEDITIONS}　·　派遣寵物離線探索，高培養與高星級寵物可提升收益${mountBondExp?'（幻獸傳說羈絆額外 +'+Math.round(mountBondExp*100)+'%）':''}。`));
 
     const countdowns=[];
     if(slots.length){
@@ -215,7 +294,7 @@ export function showCompanions(api,id,modal,ready,initial=0){
             if(res.mountShards)parts.push(`+${res.mountShards} 坐騎碎片`);
             parts.push(`親密 +${res.intimacy}`);
             status.textContent='遠征完成：'+parts.join('、');
-            page(3);
+            page(4);
           }));
         }else{
           ctrls.append(button('撤回',()=>{
@@ -224,7 +303,7 @@ export function showCompanions(api,id,modal,ready,initial=0){
             cancelExpedition(acc,index);
             api.saveAccount(acc);
             status.textContent='已撤回遠征。';
-            page(3);
+            page(4);
           }));
         }
         row.classList.toggle('riding',readyNow);
@@ -266,7 +345,7 @@ export function showCompanions(api,id,modal,ready,initial=0){
           startExpedition(acc,api.pets(),routeId,picker.value,Date.now());
           api.saveAccount(acc);
           status.textContent=`已派遣 ${api.petName(picker.value)} 前往${r.name}！`;
-          page(3);
+          page(4);
         },!canSend);
         row.append(desc,sendBtn);
         panel.append(row);
@@ -281,16 +360,43 @@ export function showCompanions(api,id,modal,ready,initial=0){
           if(t>=c.endsAt){c.el.textContent='已完成！可以領取獎勵';anyDone=true}
           else c.el.textContent='剩餘 '+formatRemain(c.endsAt-t);
         }
-        if(anyDone){clearTimer();if(dialog.open)page(3)}
+        if(anyDone){clearTimer();if(dialog.open)page(4)}
       },1000);
     }
   }
 
   function bonds(){
-    const pets=api.pets(),{unlocked,stats}=activePetBonds(pets);
-    const statList=Object.entries(stats).map(([k,v])=>formatStat(k,v)).join(' · ');
-    panel.append(el('p',`已啟用 ${unlocked.length} / ${petBonds.length} 組寵物羈絆　·　收齊指定寵物自動生效於全帳號角色戰鬥能力。`));
-    if(statList)panel.append(el('p','目前總加成：'+statList,'bond-summary'));
+    const account=api.account(),pets=api.pets();
+    const mRes=activeMountBonds(account),pRes=activePetBonds(pets);
+    const ownedMounts=new Set(account.stable?.owned??[]);
+
+    panel.append(el('h2',`坐騎收藏羈絆（已啟用 ${mRes.unlocked.length} / ${mountBonds.length}）`));
+    const mSummary=Object.entries(mRes.stats).map(([k,v])=>formatStat(k,v));
+    if(mRes.plazaSpeed)mSummary.push(`廣場移速 +${Math.round(mRes.plazaSpeed*100)}%`);
+    if(mRes.expeditionMult)mSummary.push(`遠征收益 +${Math.round(mRes.expeditionMult*100)}%`);
+    if(mSummary.length)panel.append(el('p','坐騎羈絆加成：'+mSummary.join(' · '),'bond-summary'));
+    for(const b of mountBonds){
+      const have=b.ids.filter(mid=>ownedMounts.has(mid)).length;
+      const done=have===b.ids.length;
+      const card=el('div',null,'stable-row bond-card');
+      card.classList.toggle('riding',done);
+      const desc=el('div');
+      const head=el('div',null,'mount-head');
+      head.append(el('b',(done?'✓ ':'○ ')+b.name),el('span',b.desc,done?'tier-tag t-2':'tier-tag t-0'),el('small',`${have} / ${b.ids.length}`));
+      const chips=el('div',null,'bond-pets');
+      for(const mid of b.ids){
+        const chip=button((ownedMounts.has(mid)?'✓ ':'')+mounts[mid].name,()=>page(1));
+        chip.classList.toggle('locked',!ownedMounts.has(mid));
+        chips.append(chip);
+      }
+      desc.append(head,chips);
+      card.append(desc);
+      panel.append(card);
+    }
+
+    panel.append(el('h2',`寵物收藏羈絆（已啟用 ${pRes.unlocked.length} / ${petBonds.length}）`));
+    const statList=Object.entries(pRes.stats).map(([k,v])=>formatStat(k,v)).join(' · ');
+    if(statList)panel.append(el('p','寵物羈絆加成：'+statList,'bond-summary'));
     for(const [name,ids,stat,value] of petBonds){
       const have=ids.filter(pid=>!!pets[pid]).length;
       const done=have===ids.length;
@@ -362,8 +468,9 @@ export function showCompanions(api,id,modal,ready,initial=0){
     button('寵物圖鑑',()=>page(0)),
     button('坐騎養成',()=>page(1)),
     button('坐騎扭蛋',()=>page(2)),
-    button('寵物遠征',()=>page(3)),
-    button('寵物羈絆',()=>page(4))
+    button('坐騎裝飾',()=>page(3)),
+    button('寵物遠征',()=>page(4)),
+    button('收藏羈絆',()=>page(5))
   );
   page(initial);
   return dialog;
@@ -371,32 +478,46 @@ export function showCompanions(api,id,modal,ready,initial=0){
 
 const hdMountCache=new WeakMap();
 const mountAuraCache=new Map();
+const trailTexCache=new Map();
 
-function getMountAuraTexture(tier,Tex){
-  if(mountAuraCache.has(tier))return mountAuraCache.get(tier);
+function getMountAuraTexture(key,tier,Tex){
+  const effectiveKey=key&&key!=='auto'&&mountAuras[key]?.colors?key:(tier===2?'star':tier===1?'frost':null);
+  if(!effectiveKey)return null;
+  if(mountAuraCache.has(effectiveKey))return mountAuraCache.get(effectiveKey);
+  const [inner,outer]=mountAuras[effectiveKey].colors;
   const c=document.createElement('canvas');
   c.width=128;c.height=64;
   const ctx=c.getContext('2d');
   ctx.translate(64,32);
   const grad=ctx.createRadialGradient(0,0,10,0,0,58);
-  if(tier===2){
-    grad.addColorStop(0,'rgba(255,236,158,0.0)');
-    grad.addColorStop(0.52,'rgba(255,220,112,0.42)');
-    grad.addColorStop(0.76,'rgba(255,246,196,0.72)');
-    grad.addColorStop(1,'rgba(255,220,112,0)');
-  }else{
-    grad.addColorStop(0,'rgba(148,220,255,0.0)');
-    grad.addColorStop(0.55,'rgba(140,214,255,0.34)');
-    grad.addColorStop(0.78,'rgba(214,244,255,0.58)');
-    grad.addColorStop(1,'rgba(140,214,255,0)');
-  }
+  grad.addColorStop(0,'rgba(255,255,255,0)');
+  grad.addColorStop(0.52,inner);
+  grad.addColorStop(0.76,outer);
+  grad.addColorStop(1,'rgba(255,255,255,0)');
   ctx.save();ctx.scale(1,0.5);
   ctx.fillStyle=grad;ctx.beginPath();ctx.arc(0,0,58,0,Math.PI*2);ctx.fill();
-  ctx.strokeStyle=tier===2?'rgba(255,244,186,0.85)':'rgba(196,238,255,0.75)';
+  ctx.strokeStyle=outer;
   ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(0,0,46,0,Math.PI*2);ctx.stroke();
   ctx.restore();
   const tex=Tex.from(c,true);
-  mountAuraCache.set(tier,tex);
+  mountAuraCache.set(effectiveKey,tex);
+  return tex;
+}
+
+function getTrailTexture(trailKey,Tex){
+  if(!trailKey||trailKey==='none'||!mountTrails[trailKey]?.color)return null;
+  if(trailTexCache.has(trailKey))return trailTexCache.get(trailKey);
+  const color=mountTrails[trailKey].color;
+  const c=document.createElement('canvas');
+  c.width=20;c.height=20;
+  const ctx=c.getContext('2d');
+  const grad=ctx.createRadialGradient(10,10,1,10,10,9);
+  grad.addColorStop(0,'#ffffff');
+  grad.addColorStop(0.45,color);
+  grad.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle=grad;ctx.beginPath();ctx.arc(10,10,9,0,Math.PI*2);ctx.fill();
+  const tex=Tex.from(c,true);
+  trailTexCache.set(trailKey,tex);
   return tex;
 }
 
@@ -416,7 +537,12 @@ function buildCompactHdSheet(sheet,imgSource,desiredScale){
 
   const rw=imgSource.naturalWidth||imgSource.width||0;
   const rh=imgSource.naturalHeight||imgSource.height||0;
-  const pad=1,maxRowW=512;
+  let totalArea=0;
+  for(const idx of needed){
+    const fr=rawFrames[idx];
+    if(fr)totalArea+=(Math.floor(fr[2])+2)*(Math.floor(fr[3])+2);
+  }
+  const pad=1,maxRowW=Math.min(960,Math.max(512,Math.ceil(Math.sqrt(totalArea)*1.15)));
   let curX=pad,curY=pad,rowH=0,atlasW=0,needW=0,needH=0;
   const placed=new Map();
   for(const idx of needed){
@@ -432,13 +558,12 @@ function buildCompactHdSheet(sheet,imgSource,desiredScale){
     if(curX>atlasW)atlasW=curX;
     if(h>rowH)rowH=h;
   }
-  // Never crop from an evicted 1x1 dummy canvas (Tu) or undersized source!
   if(rw<needW||rh<needH)return null;
   const atlasH=curY+rowH+pad;
   if(atlasW<=0||atlasH<=0)return null;
 
   let scale=Math.min(3,desiredScale);
-  while(scale>1&&(atlasW*scale>1800||atlasH*scale>1800))scale--;
+  while(scale>1&&(atlasW*scale>2048||atlasH*scale>2048))scale--;
   if(scale<=1)return null;
 
   const tmp=document.createElement('canvas');
@@ -496,8 +621,6 @@ function buildCompactHdSheet(sheet,imgSource,desiredScale){
   return {id:sheet.id,hdScale:out.scale,actions,action(name){return this.actions[name]??this.actions.idle}};
 }
 
-// Async preloader: if the engine evicted the raw bitmap to the 1x1 dummy (Tu),
-// reloads the PNG cleanly from sheet.url before building the compact HD atlas.
 export async function prepareHdMountSheet(sheet,desiredScale=getHdSpriteScale()){
   if(!sheet||desiredScale<=1||typeof document==='undefined')return sheet;
   try{
@@ -523,9 +646,6 @@ export async function prepareHdMountSheet(sheet,desiredScale=getHdSpriteScale())
   return sheet;
 }
 
-// Repack only idle & walk frames into a compact 2D atlas so wide monster strips
-// (2000px+) still receive full 2x/3x HD upscaling on both desktop and mobile.
-// Always falls back safely to the original sheet if the source was evicted.
 export function repackHdMountSheet(sheet,desiredScale=getHdSpriteScale()){
   if(!sheet||desiredScale<=1||typeof document==='undefined')return sheet;
   try{
@@ -545,8 +665,9 @@ export function repackHdMountSheet(sheet,desiredScale=getHdSpriteScale()){
 }
 
 const dirVec=[[0,1],[-.7,.7],[-1,0],[-.7,-.7],[0,-1],[.7,-.7],[1,0],[.7,.7]];
-export function mountActor(player,key,create,growth){
+export function mountActor(player,key,create,growth,style){
   if(player.ride?.aura){try{player.ride.aura.destroy()}catch{}}
+  if(player.ride?.trails){for(const tr of player.ride.trails){try{tr.sp.destroy()}catch{}}}
   if(!key){
     if(player.sprite){player.sprite.x=0;player.sprite.y=0}
     if(player.seasonCape){player.seasonCape.y=0}
@@ -563,21 +684,26 @@ export function mountActor(player,key,create,growth){
   // Keep every mount's authentic RO colors; never tint the mount body for tier upgrades.
   if(m.tint)ride.tint=m.tint;
   const idx=player.view.getChildIndex(player.sprite);
+  const auraKey=style?.aura??'auto';
+  const trailKey=style?.trail??'none';
   let aura=null;
-  if(tier>0&&typeof document!=='undefined'&&ride.texture?.constructor&&ride.constructor?.from){
+  if(typeof document!=='undefined'&&ride.texture?.constructor&&ride.constructor?.from){
     try{
-      const tex=getMountAuraTexture(tier,ride.texture.constructor);
-      aura=ride.constructor.from(tex);
-      aura.anchor?.set?.(.5,.5);
-      aura.y=2;
-      aura.scale?.set?.(tier===2?1.05:.92);
-      player.view.addChildAt(aura,idx);
+      const tex=getMountAuraTexture(auraKey,tier,ride.texture.constructor);
+      if(tex){
+        aura=ride.constructor.from(tex);
+        aura.anchor?.set?.(.5,.5);
+        aura.y=2;
+        aura.scale?.set?.(tier===2?1.05:.92);
+        player.view.addChildAt(aura,idx);
+      }
     }catch{aura=null}
   }
   player.view.addChildAt(ride,player.view.getChildIndex(player.sprite));
   const lift=Math.round(m.lift*(tier===2?1.05:tier===1?1.02:1));
-  player.ride={sprite:ride,aura,lift,seatBack:m.seatBack??4,bob:m.bob??1.8,time:0,speed,tier,baseScale};
+  player.ride={sprite:ride,aura,trailKey,trails:[],trailCd:0,lift,seatBack:m.seatBack??4,bob:m.bob??1.8,time:0,speed,tier,baseScale};
 }
+
 export function updateRider(p,dt,x,y){
   const ride=p.ride,moving=!!(x||y);
   if(moving){p.facingX=x;p.facingY=y}
@@ -598,6 +724,152 @@ export function updateRider(p,dt,x,y){
   p.sprite.x=Math.round(-dx*ride.seatBack*10)/10;
   p.sprite.y=-ride.lift+dy*2-riderHop;
   if(p.seasonCape)p.seasonCape.y=p.sprite.y-1;
+
+  // Batch 66: Lightweight plaza running trail particles (skipped if reduced motion).
+  if(ride.trailKey&&ride.trailKey!=='none'&&typeof document!=='undefined'&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){
+    ride.trailCd=(ride.trailCd??0)-dt;
+    if(moving&&ride.trailCd<=0&&ride.trails.length<10&&sprite.texture?.constructor&&sprite.constructor?.from){
+      try{
+        const tex=getTrailTexture(ride.trailKey,sprite.texture.constructor);
+        if(tex){
+          const sp=sprite.constructor.from(tex);
+          sp.anchor?.set?.(.5,.5);
+          sp.x=-dx*16+(Math.random()-.5)*14;
+          sp.y=-4+(Math.random()-.5)*10;
+          sp.scale?.set?.(.7+Math.random()*.5);
+          p.view.addChildAt(sp,0);
+          ride.trails.push({sp,vx:-dx*38+(Math.random()-.5)*14,vy:-dy*18-10,age:0,life:.48});
+          ride.trailCd=.075;
+        }
+      }catch{}
+    }
+    for(let i=ride.trails.length-1;i>=0;i--){
+      const tr=ride.trails[i];
+      tr.age+=dt;
+      if(tr.age>=tr.life){
+        try{tr.sp.destroy()}catch{}
+        ride.trails.splice(i,1);
+        continue;
+      }
+      tr.sp.x+=tr.vx*dt;
+      tr.sp.y+=tr.vy*dt;
+      tr.sp.alpha=1-tr.age/tr.life;
+    }
+  }
+}
+
+// Batch 68: Prontera Plaza Mount Race mini-game (8 sequential checkpoints).
+let activeRaceCancel=null;
+export function startPlazaMountRace(plaza,api,charId,notice){
+  if(activeRaceCancel){activeRaceCancel();activeRaceCancel=null}
+  if(!plaza?.player||!plaza.spot)return;
+  const pts=RACE_CHECKPOINTS.map(([dx,dy])=>{
+    const [sx,sy]=plaza.spot(dx,dy);
+    return plaza.walk?plaza.walk.nearestWalkable(sx,sy):[sx,sy];
+  });
+  let step=0,raf=0,closed=false;
+  const startMs=performance.now();
+
+  const hud=el('div',null,'mount-race-hud');
+  const title=el('b','🏁 坐騎競速 · 1 / '+pts.length);
+  const clock=el('span','0.0s','race-clock');
+  const guideBtn=el('button','自動尋路下個檢查點','ro-btn small');guideBtn.type='button';
+  const quitBtn=el('button','放棄','ro-btn small');quitBtn.type='button';
+  hud.append(title,clock,guideBtn,quitBtn);
+  document.getElementById('lobby-ui')?.append(hud);
+
+  const marker=plaza.addLabel('🏁 檢查點 1','mount-race-marker');
+  const guideToCurrent=()=>{
+    if(closed)return;
+    const [tx,ty]=pts[step];
+    plaza.moveTo(tx,ty);
+  };
+  guideBtn.onclick=guideToCurrent;
+
+  const cleanup=()=>{
+    if(closed)return;
+    closed=true;
+    if(raf)cancelAnimationFrame(raf);
+    hud.remove();
+    marker?.remove();
+    if(activeRaceCancel===cleanup)activeRaceCancel=null;
+  };
+  quitBtn.onclick=()=>{cleanup();notice?.('已取消坐騎競速。')};
+  activeRaceCancel=cleanup;
+  plaza.cleanup?.push(cleanup);
+
+  const tick=()=>{
+    if(closed||!plaza.player)return;
+    const elapsed=performance.now()-startMs;
+    clock.textContent=(elapsed/1000).toFixed(1)+'s';
+    const [tx,ty]=pts[step];
+    if(plaza.world3d?.project&&marker){
+      const pt=plaza.world3d.project(tx,ty);
+      marker.style.transform=`translate(${Math.round(pt.x)}px,${Math.round(pt.y-36)}px) translate(-50%,-100%)`;
+      marker.textContent=`🏁 檢查點 ${step+1} / ${pts.length}`;
+    }
+    const dist=Math.hypot(plaza.player.x-tx,plaza.player.y-ty);
+    if(dist<=96){
+      step++;
+      if(step>=pts.length){
+        cleanup();
+        try{
+          const acc=api.account();
+          const res=settleMountRace(acc,elapsed,Date.now());
+          api.saveAccount(acc);
+          void api.refreshRide?.(charId);
+          celebratePet(document.body);
+          const sec=(res.ms/1000).toFixed(1);
+          const rewardStr=res.reward?` · 獲得 ${res.reward.mountShards} 坐騎碎片、${res.reward.kafra} 卡普拉、親密 +${res.reward.bond}`:'（今日獎勵已領）';
+          notice?.(`🏆 坐騎競速完成！【${res.label}】${sec} 秒${res.isNewRecord?'（新紀錄！）':''}${rewardStr}`,true);
+        }catch(e){notice?.(e.message,true)}
+        return;
+      }
+      title.textContent=`🏁 坐騎競速 · ${step+1} / ${pts.length}`;
+    }
+    raf=requestAnimationFrame(tick);
+  };
+  notice?.('🏁 坐騎競速開始！依序通過普隆德拉 8 個光門檢查點！');
+  raf=requestAnimationFrame(tick);
+}
+
+// Batch 68: Optional 1.2s Battle Entrance Mount Showcase (cosmetic only).
+export function playMountEntrance(game,key,createSprite,growth,style,onNotice){
+  if(!game?.player||!key||!mounts[key]||game.story||game.glastStory||game.practice||game.coop)return false;
+  if(style?.entrance===false)return false;
+  try{
+    const m=mounts[key];
+    const ride=createSprite(m.sheet);
+    if(!ride)return false;
+    const tier=growth?.tier??0;
+    ride.scale.set(m.scale*(tier===2?1.08:tier===1?1.04:1));
+    if(m.tint)ride.tint=m.tint;
+    ride.play?.('walk');
+    const p=game.player;
+    p.view.addChildAt(ride,p.view.getChildIndex(p.sprite));
+    onNotice?.(`✦ 騎乘「${m.name}」疾馳進場！`);
+    let age=0;
+    const duration=1200;
+    game.addFx?.({
+      view:ride,
+      update(ms){
+        age+=ms;
+        if(age>=duration||p.dead||!ride.parent){
+          p.sprite.y=0;
+          try{ride.destroy()}catch{}
+          return true;
+        }
+        const t=age/duration;
+        ride.dir=p.sprite.dir;
+        ride.update?.(ms);
+        const liftFactor=t<0.75?1:Math.max(0,(1-t)/0.25);
+        p.sprite.y=-m.lift*liftFactor;
+        ride.alpha=t<0.75?1:Math.max(0,(1-t)/0.25);
+        return false;
+      }
+    });
+    return true;
+  }catch{return false}
 }
 
 // Keep the one-shot animation inside the active modal's top layer.

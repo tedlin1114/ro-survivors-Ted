@@ -43,15 +43,21 @@ export function sourceOf(pet,name,locations,boss){
   return (place?place+' · ':'')+'擊敗'+name(pet.id)+'，基礎掉率 '+rate+'%。';
 }
 
-// Batch 56–58: Plaza mounts, mount growth and mount gacha.
+// Batch 56–58 & 65–68: Plaza mounts (13 total), growth, gacha, cosmetics, bonds & race.
 export const mounts={
   cloud:{name:'雲朵波利',rarity:'common',sheet:'poring_pet',scale:1.95,lift:30,seatBack:2,bob:2.0,rule:'初次拜訪即可領取'},
   moon:{name:'月光兔',rarity:'rare',sheet:'lunatic_pet',scale:2.35,lift:24,seatBack:3,bob:2.4,rule:'收集 3 種寵物'},
   frost:{name:'霜原巨狼',rarity:'rare',sheet:'wolf',scale:1.48,lift:34,seatBack:7,bob:1.7,tint:0xdcf3ff,rule:'任一寵物升至 3 星'},
-  desert_wolf:{name:'沙漠巨狼',rarity:'rare',sheet:'vagabond_wolf',scale:1.45,lift:33,seatBack:7,bob:1.7,gacha:true,weight:55,shards:10,exchange:30,rule:'坐騎扭蛋或 30 坐騎碎片兌換'},
-  nine_tail:{name:'九尾狐',rarity:'epic',sheet:'nine_tail',scale:1.52,lift:31,seatBack:6,bob:1.7,gacha:true,weight:30,shards:25,exchange:60,rule:'坐騎扭蛋或 60 坐騎碎片兌換'},
-  sky_drake:{name:'蒼穹飛龍',rarity:'legendary',sheet:'petite_sky',scale:1.58,lift:43,seatBack:5,bob:2.2,gacha:true,weight:12,shards:50,exchange:120,rule:'坐騎扭蛋或 120 坐騎碎片兌換'},
-  jade_dragon:{name:'祥瑞神龍',rarity:'mythic',sheet:'dancing_dragon',scale:1.55,lift:34,seatBack:6,bob:1.9,gacha:true,weight:3,shards:100,exchange:200,rule:'坐騎扭蛋或 200 坐騎碎片兌換'}
+  desert_wolf:{name:'沙漠巨狼',rarity:'rare',sheet:'vagabond_wolf',scale:1.45,lift:33,seatBack:7,bob:1.7,gacha:true,weight:30,shards:10,exchange:30,rule:'坐騎扭蛋或 30 坐騎碎片兌換'},
+  matyr:{name:'冥界黑犬',rarity:'rare',sheet:'matyr',scale:1.45,lift:27,seatBack:6,bob:1.8,gacha:true,weight:25,shards:10,exchange:30,rule:'坐騎扭蛋或 30 坐騎碎片兌換'},
+  nine_tail:{name:'九尾狐',rarity:'epic',sheet:'nine_tail',scale:1.52,lift:31,seatBack:6,bob:1.7,gacha:true,weight:14,shards:25,exchange:60,rule:'坐騎扭蛋或 60 坐騎碎片兌換'},
+  angeling:{name:'天使波利',rarity:'epic',sheet:'angeling',scale:1.55,lift:32,seatBack:2,bob:2.3,gacha:true,weight:8,shards:25,exchange:60,rule:'賽季通行證達 2 階、坐騎扭蛋或 60 碎片兌換'},
+  deviling:{name:'惡魔波利',rarity:'epic',sheet:'deviling',scale:1.55,lift:27,seatBack:2,bob:2.3,gacha:true,weight:8,shards:25,exchange:60,rule:'收集 10 種寵物、坐騎扭蛋或 60 碎片兌換'},
+  sky_drake:{name:'蒼穹飛龍',rarity:'legendary',sheet:'petite_sky',scale:1.58,lift:43,seatBack:5,bob:2.2,gacha:true,weight:6,shards:50,exchange:120,rule:'坐騎扭蛋或 120 坐騎碎片兌換'},
+  golden_bug:{name:'黃金盜蟲',rarity:'legendary',sheet:'golden_thief_bug',scale:1.38,lift:28,seatBack:5,bob:1.6,shards:50,exchange:120,rule:'無限塔最高紀錄達 10F 或 120 坐騎碎片兌換'},
+  nightmare:{name:'幽冥夢魘',rarity:'legendary',sheet:'nightmare',scale:1.05,lift:52,seatBack:8,bob:2.0,gacha:true,weight:6,shards:50,exchange:120,rule:'坐騎扭蛋或 120 坐騎碎片兌換'},
+  jade_dragon:{name:'祥瑞神龍',rarity:'mythic',sheet:'dancing_dragon',scale:1.55,lift:34,seatBack:6,bob:1.9,gacha:true,weight:1.5,shards:100,exchange:200,rule:'坐騎扭蛋或 200 坐騎碎片兌換'},
+  eddga:{name:'烈焰虎王',rarity:'mythic',sheet:'eddga',scale:1.08,lift:44,seatBack:7,bob:1.9,gacha:true,weight:1.5,shards:100,exchange:200,rule:'坐騎扭蛋或 200 坐騎碎片兌換'}
 };
 export const rarityLabels={common:'普通',rare:'稀有',epic:'史詩',legendary:'傳說',mythic:'神話'};
 export const MOUNT_MAX_LEVEL=10;
@@ -61,6 +67,148 @@ export const GACHA_COSTS={1:120,5:550};
 export const GACHA_PITY=10;
 export const SHARD_DUST_COST=20;
 export const SHARD_DUST_GAIN=30;
+
+// Batch 67: Mount collection bonds (gentle utility & exploration perks).
+export const mountBonds=[
+  {id:'poring_heaven',name:'波利天堂',ids:['cloud','angeling','deviling'],stats:{maxHpPct:.02,pickupRadius:18},desc:'生命 +2% · 拾取範圍 +18'},
+  {id:'wild_pack',name:'荒野奔狼',ids:['frost','desert_wolf','matyr'],stats:{speedMult:.03},plazaSpeed:.05,desc:'戰鬥移速 +3% · 廣場移速 +5%'},
+  {id:'myth_beasts',name:'幻獸傳說',ids:['nine_tail','sky_drake','jade_dragon'],stats:{discovery:.05},expeditionMult:.15,desc:'尋寶掉率 +5% · 寵物遠征收益 +15%'},
+  {id:'royal_steeds',name:'王者座駕',ids:['golden_bug','nightmare','eddga'],stats:{bossEliteMult:.04,expMult:.05},desc:'對王與菁英傷害 +4% · 經驗 +5%'}
+];
+export function activeMountBonds(account){
+  const owned=new Set(account?.stable?.owned??[]);
+  const stats={},unlocked=[];
+  let plazaSpeed=0,expeditionMult=0;
+  for(const b of mountBonds){
+    if(b.ids.every(id=>owned.has(id))){
+      unlocked.push(b.id);
+      for(const [k,v] of Object.entries(b.stats))stats[k]=(stats[k]??0)+v;
+      plazaSpeed+=b.plazaSpeed??0;
+      expeditionMult+=b.expeditionMult??0;
+    }
+  }
+  return {unlocked,stats,plazaSpeed:+plazaSpeed.toFixed(2),expeditionMult:+expeditionMult.toFixed(2)};
+}
+
+// Batch 66: Mount aura rings & plaza movement trails (never tints mount sprites).
+export const mountAuras={
+  auto:{name:'預設階段光環',rule:'依坐騎靈輝／覺醒階段自動呈現'},
+  star:{name:'晨金星環',rule:'收藏 2 隻坐騎解鎖',colors:['rgba(255,224,116,0.45)','rgba(255,248,200,0.82)']},
+  frost:{name:'冰晶雪陣',rule:'收藏 4 隻坐騎解鎖',colors:['rgba(130,214,255,0.42)','rgba(218,247,255,0.82)']},
+  flame:{name:'赤焰紋章',rule:'任一坐騎達 Lv.5 解鎖',colors:['rgba(255,130,72,0.44)','rgba(255,220,145,0.85)']},
+  sakura:{name:'櫻花花環',rule:'收藏 6 隻坐騎解鎖',colors:['rgba(255,168,205,0.44)','rgba(255,228,242,0.85)']},
+  shadow:{name:'幽冥紫陣',rule:'任一坐騎達覺醒或收藏 8 隻解鎖',colors:['rgba(176,120,255,0.45)','rgba(228,200,255,0.86)']}
+};
+export const mountTrails={
+  none:{name:'關閉拖尾',rule:'不顯示奔跑粒子'},
+  stardust:{name:'星塵微光',rule:'收藏 2 隻坐騎解鎖',color:'#ffe999'},
+  snow:{name:'細雪紛飛',rule:'收藏 4 隻坐騎解鎖',color:'#d6f3ff'},
+  embers:{name:'赤焰火星',rule:'任一坐騎達 Lv.5 解鎖',color:'#ff9f58'},
+  petals:{name:'落櫻繽紛',rule:'收藏 6 隻坐騎解鎖',color:'#ffb7d5'},
+  wisp:{name:'幽藍鬼火',rule:'收藏 8 隻坐騎解鎖',color:'#c99dff'}
+};
+function hasMountLevel(account,lv){
+  return Object.values(account?.stable?.growth??{}).some(g=>(g?.level??1)>=lv);
+}
+function hasMountAwakened(account){
+  return Object.values(account?.stable?.growth??{}).some(g=>mountTier(g?.level??1,g?.bond??0)===2);
+}
+export function eligibleMountCosmetic(account,kind,key){
+  const n=account?.stable?.owned?.length??0;
+  if(kind==='aura'){
+    if(key==='auto')return true;
+    if(key==='star')return n>=2;
+    if(key==='frost')return n>=4;
+    if(key==='flame')return hasMountLevel(account,5);
+    if(key==='sakura')return n>=6;
+    if(key==='shadow')return n>=8||hasMountAwakened(account);
+    return false;
+  }
+  if(kind==='trail'){
+    if(key==='none')return true;
+    if(key==='stardust')return n>=2;
+    if(key==='snow')return n>=4;
+    if(key==='embers')return hasMountLevel(account,5);
+    if(key==='petals')return n>=6;
+    if(key==='wisp')return n>=8;
+    return false;
+  }
+  return false;
+}
+export function mountStyle(account){
+  const s=account?.stable?.style;
+  return {
+    aura:s?.aura&&Object.hasOwn(mountAuras,s.aura)?s.aura:'auto',
+    trail:s?.trail&&Object.hasOwn(mountTrails,s.trail)?s.trail:'none',
+    entrance:s?.entrance!==false
+  };
+}
+export function setMountStyle(account,patch){
+  const stable=account.stable??={owned:[],active:null};
+  const cur=mountStyle(account);
+  const next={...cur};
+  if(patch.aura!==undefined){
+    if(!Object.hasOwn(mountAuras,patch.aura)||!eligibleMountCosmetic(account,'aura',patch.aura))
+      throw Error('尚未解鎖此坐騎光環。');
+    next.aura=patch.aura;
+  }
+  if(patch.trail!==undefined){
+    if(!Object.hasOwn(mountTrails,patch.trail)||!eligibleMountCosmetic(account,'trail',patch.trail))
+      throw Error('尚未解鎖此奔跑拖尾。');
+    next.trail=patch.trail;
+  }
+  if(patch.entrance!==undefined){
+    next.entrance=Boolean(patch.entrance);
+  }
+  stable.style=next;
+  return next;
+}
+
+// Batch 68: Prontera Plaza Mount Race (daily challenge + personal best).
+export const RACE_CHECKPOINTS=[
+  [0,480],[420,480],[560,180],[320,-240],[-320,-240],[-560,180],[-420,480],[0,720]
+];
+export const RACE_REWARDS={
+  gold:{label:'金牌',maxMs:24000,mountShards:20,kafra:180,bond:100},
+  silver:{label:'銀牌',maxMs:34000,mountShards:12,kafra:120,bond:80},
+  bronze:{label:'銅牌',maxMs:Infinity,mountShards:8,kafra:80,bond:60}
+};
+export function raceDayKey(now=Date.now()){
+  return Math.floor((now+8*3600000)/86400000);
+}
+export function raceRank(elapsedMs){
+  if(elapsedMs<=RACE_REWARDS.gold.maxMs)return 'gold';
+  if(elapsedMs<=RACE_REWARDS.silver.maxMs)return 'silver';
+  return 'bronze';
+}
+export function settleMountRace(account,elapsedMs,now=Date.now()){
+  const ms=Math.max(1000,Math.round(elapsedMs));
+  const stable=account.stable??={owned:[],active:null};
+  const prev=stable.race??{bestMs:0,lastDay:0,wins:0};
+  const day=raceDayKey(now);
+  const rank=raceRank(ms);
+  const spec=RACE_REWARDS[rank];
+  const isNewRecord=!prev.bestMs||ms<prev.bestMs;
+  const firstToday=prev.lastDay!==day;
+  stable.race={
+    bestMs:isNewRecord?ms:prev.bestMs,
+    lastDay:day,
+    wins:(prev.wins??0)+1
+  };
+  let reward=null;
+  if(firstToday){
+    account.kafra=(account.kafra??0)+spec.kafra;
+    const gacha=stable.gacha??={pity:0,shards:0,pulls:0};
+    gacha.shards+=spec.mountShards;
+    if(stable.active&&stable.owned.includes(stable.active)){
+      const g=mountGrowth(account,stable.active);
+      const nextBond=Math.min(MOUNT_MAX_BOND,g.bond+spec.bond);
+      stable.growth={...stable.growth,[stable.active]:{level:g.level,bond:nextBond}};
+    }
+    reward={kafra:spec.kafra,mountShards:spec.mountShards,bond:spec.bond};
+  }
+  return {rank,label:spec.label,ms,bestMs:stable.race.bestMs,isNewRecord,firstToday,reward};
+}
 
 export function mountTier(level,bond){
   if(level>=10&&bond>=900)return 2;
@@ -74,7 +222,8 @@ export function mountGrowth(account,key){
   const bond=Math.min(MOUNT_MAX_BOND,Math.max(0,g?.bond??0));
   const tier=mountTier(level,bond);
   const bondBonus=bond>=900?.05:bond>=500?.02:0;
-  const speed=+(1.2+(level-1)*.02+bondBonus).toFixed(2);
+  const packBonus=activeMountBonds(account).plazaSpeed;
+  const speed=+(1.2+(level-1)*.02+bondBonus+packBonus).toFixed(2);
   const nextCost=level<MOUNT_MAX_LEVEL?{kafra:level*30,dust:level*6}:null;
   return {level,bond,tier,tierName:mountTierNames[tier],speed,nextCost,feedCost:MOUNT_FEED_COST};
 }
@@ -109,9 +258,13 @@ export function nurtureMount(account,key){
 
 export function eligibleMount(account,pets,key){
   if(key==='cloud')return true;
-  if(mounts[key]?.gacha)return false;
-  const ids=Object.keys(pets);
-  return key==='moon'?ids.length>=3:key==='frost'&&ids.some(id=>account.companions?.[id]?.stars===3);
+  const ids=Object.keys(pets??{});
+  if(key==='moon')return ids.length>=3;
+  if(key==='frost')return ids.some(id=>account.companions?.[id]?.stars===3);
+  if(key==='angeling')return (account.adventure?.pass?.xp??0)>=200;
+  if(key==='deviling')return ids.length>=10;
+  if(key==='golden_bug')return (account.skyTower?.record??0)>=10;
+  return false;
 }
 export function selectMount(account,pets,key,previous){
   const stable=account.stable??{owned:[],active:null};
@@ -171,7 +324,7 @@ export function exchangeMountShard(account,target){
     return {kind:'dust',gain:SHARD_DUST_GAIN,shards:gacha.shards};
   }
   const m=Object.hasOwn(mounts,target)?mounts[target]:null;
-  if(!m||!m.gacha)throw Error('無效兌換項目。');
+  if(!m||!m.exchange)throw Error('無效兌換項目。');
   if(stable.owned.includes(target))throw Error('已收藏此坐騎。');
   if(gacha.shards<m.exchange)throw Error('坐騎碎片不足。');
   gacha.shards-=m.exchange;
@@ -200,6 +353,20 @@ export function validStable(s){
     if(!Number.isSafeInteger(g.shards)||g.shards<0)return false;
     if(!Number.isSafeInteger(g.pulls)||g.pulls<0)return false;
   }
+  if(s.style!==undefined){
+    const st=s.style;
+    if(!st||typeof st!=='object'||Array.isArray(st))return false;
+    if(st.aura!==undefined&&!Object.hasOwn(mountAuras,st.aura))return false;
+    if(st.trail!==undefined&&!Object.hasOwn(mountTrails,st.trail))return false;
+    if(st.entrance!==undefined&&typeof st.entrance!=='boolean')return false;
+  }
+  if(s.race!==undefined){
+    const r=s.race;
+    if(!r||typeof r!=='object'||Array.isArray(r))return false;
+    if(!Number.isSafeInteger(r.bestMs)||r.bestMs<0)return false;
+    if(!Number.isSafeInteger(r.lastDay)||r.lastDay<0)return false;
+    if(!Number.isSafeInteger(r.wins)||r.wins<0)return false;
+  }
   return true;
 }
 
@@ -214,7 +381,8 @@ export const expeditionRoutes={
 export function expeditionBonus(account,petId){
   const p=account?.companions?.[petId];
   const rank=p?.rank??0,stars=p?.stars??0;
-  return +(1+(rank+stars)*.1).toFixed(2);
+  const bondBonus=activeMountBonds(account).expeditionMult;
+  return +(1+(rank+stars)*.1+bondBonus).toFixed(2);
 }
 export function startExpedition(account,pets,routeId,petId,now=Date.now()){
   const route=Object.hasOwn(expeditionRoutes,routeId)?expeditionRoutes[routeId]:null;

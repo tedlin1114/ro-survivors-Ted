@@ -2,14 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {
-  rarePets,hatchBoss,petSkill,raiseStar,sourceOf,selectMount,validStable,mounts,
+  rarePets,hatchBoss,petSkill,raiseStar,sourceOf,selectMount,validStable,mounts,eligibleMount,
   mountGrowth,upgradeMount,nurtureMount,pullMountGacha,exchangeMountShard,
+  mountBonds,activeMountBonds,mountAuras,mountTrails,eligibleMountCosmetic,mountStyle,setMountStyle,
+  RACE_CHECKPOINTS,raceRank,settleMountRace,
   startExpedition,claimExpedition,cancelExpedition,expeditionBonus,validExpedition,
   petBonds,activePetBonds
 } from '../ro-survivors-frontend-2026-12-02/custom/companions-core.mjs';
 import {tickGrowth,train,validProgress,buildTraits} from '../ro-survivors-frontend-2026-12-02/custom/ascension-core.mjs';
 import {roundAt,start,step,freeWalk,moveTo} from '../ro-survivors-frontend-2026-12-02/custom/maya-core.mjs';
-import {mountActor,updateRider,repackHdMountSheet} from '../ro-survivors-frontend-2026-12-02/custom/companions.mjs';
+import {mountActor,updateRider,repackHdMountSheet,playMountEntrance} from '../ro-survivors-frontend-2026-12-02/custom/companions.mjs';
 
 test('Maya and Phreeoni require the matching completed fight, survival and damage',()=>{
   for(const round of [roundAt(0),roundAt(1800000),{desert:true,hp:17000}]){
@@ -267,4 +269,81 @@ test('pet bonds unlock collection stats and integrate into buildTraits',()=>{
   assert.equal(traitsWith.bossEliteMult,0.08);
   assert.equal(traitsWith.maxHpPct,0.04);
   assert.equal(petBonds.length,6);
+});
+
+test('Batch 65–67: 13 mounts unlock rules, cosmetics, mount bonds and save validation',()=>{
+  assert.equal(Object.keys(mounts).length,13);
+  const a={inventory:[],kafra:5000,cardDust:100,adventure:{pass:{xp:200}},skyTower:{season:1,best:10,record:10}};
+  const tenPets=Object.fromEntries(Array.from({length:10},(_,i)=>['p'+i,{}]));
+  assert.equal(eligibleMount(a,tenPets,'angeling'),true);
+  assert.equal(eligibleMount(a,tenPets,'deviling'),true);
+  assert.equal(eligibleMount(a,tenPets,'golden_bug'),true);
+  assert.equal(eligibleMount({adventure:{pass:{xp:50}}},tenPets,'angeling'),false);
+
+  // Mount bonds apply to combat traits, plaza speed and expedition yield
+  a.stable={owned:['cloud','angeling','deviling','frost','desert_wolf','matyr','nine_tail','sky_drake','jade_dragon','golden_bug','nightmare','eddga'],active:'nightmare'};
+  const mb=activeMountBonds(a);
+  assert.equal(mb.unlocked.length,mountBonds.length);
+  assert.equal(mb.plazaSpeed,0.05);
+  assert.equal(mb.expeditionMult,0.15);
+  assert.equal(mountGrowth(a,'nightmare').speed,1.25);
+  assert.equal(expeditionBonus(a,'poring'),1.15);
+  const traits=buildTraits({},[],null,new Set(),null,a.stable);
+  assert.equal(traits.maxHpPct,0.02);
+  assert.equal(traits.pickupRadius,18);
+  assert.equal(traits.speedMult,0.03);
+  assert.equal(traits.discovery,0.05);
+  assert.equal(traits.bossEliteMult,0.04);
+  assert.equal(traits.expMult,0.05);
+
+  // Cosmetics (auras, trails, entrance toggle)
+  assert.equal(eligibleMountCosmetic(a,'aura','shadow'),true);
+  assert.equal(eligibleMountCosmetic({stable:{owned:['cloud']}},'aura','frost'),false);
+  const st=setMountStyle(a,{aura:'sakura',trail:'petals',entrance:false});
+  assert.deepEqual(st,{aura:'sakura',trail:'petals',entrance:false});
+  assert.deepEqual(mountStyle(a),{aura:'sakura',trail:'petals',entrance:false});
+  assert.ok(Object.keys(mountAuras).length>=6);
+  assert.ok(Object.keys(mountTrails).length>=6);
+  assert.ok(validProgress(a,[]));
+  assert.equal(validStable({...a.stable,style:{aura:'bad_aura'}}),false);
+});
+
+test('Batch 68: plaza mount race awards daily reward once, tracks best time and entrance plays cleanly',()=>{
+  assert.equal(RACE_CHECKPOINTS.length,8);
+  assert.equal(raceRank(20000),'gold');
+  assert.equal(raceRank(30000),'silver');
+  assert.equal(raceRank(45000),'bronze');
+  const a={inventory:[],kafra:100,stable:{owned:['cloud'],active:'cloud'}};
+  const t0=Date.UTC(2026,11,27,4,0,0);
+  const r1=settleMountRace(a,21500,t0);
+  assert.equal(r1.rank,'gold');
+  assert.equal(r1.firstToday,true);
+  assert.equal(r1.isNewRecord,true);
+  assert.equal(a.kafra,280);
+  assert.equal(a.stable.gacha.shards,20);
+  assert.equal(a.stable.growth.cloud.bond,100);
+  // Same day faster run updates record without duplicating daily reward
+  const r2=settleMountRace(a,19200,t0+60000);
+  assert.equal(r2.firstToday,false);
+  assert.equal(r2.isNewRecord,true);
+  assert.equal(r2.reward,null);
+  assert.equal(a.kafra,280);
+  assert.equal(a.stable.race.bestMs,19200);
+  assert.ok(validProgress(a,[]));
+
+  // Battle entrance showcase respects toggle and cleans up after 1.2s
+  const fxList=[],notices=[];
+  let destroyed=false;
+  const game={
+    player:{dead:false,sprite:{dir:2,y:0},view:{getChildIndex:()=>1,addChildAt:(s)=>{s.parent=true}}},
+    addFx:fx=>fxList.push(fx)
+  };
+  assert.equal(playMountEntrance(game,'nightmare',()=>({scale:{set(){}},destroy(){destroyed=true}}),{tier:0},{entrance:false}),false);
+  assert.equal(playMountEntrance(game,'nightmare',()=>({scale:{set(){}},play(){},update(){},destroy(){destroyed=true}}),{tier:1},{entrance:true},m=>notices.push(m)),true);
+  assert.equal(notices.length,1);
+  assert.equal(fxList[0].update(600),false);
+  assert.ok(game.player.sprite.y<0);
+  assert.equal(fxList[0].update(700),true);
+  assert.equal(game.player.sprite.y,0);
+  assert.equal(destroyed,true);
 });

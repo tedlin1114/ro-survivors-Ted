@@ -1,4 +1,4 @@
-import {petSkill,validStable,validExpedition,activePetBonds} from './companions-core.mjs';
+import {petSkill,validStable,validExpedition,activePetBonds,activeMountBonds} from './companions-core.mjs';
 import {validWishlist,validProfiles} from './experience-core.mjs';
 // Third jobs extend existing Glast Heim professions without changing their equipment rules.
 export const careers = {
@@ -73,7 +73,7 @@ export function train(account,pet,branch){
   account.cardDust-=cost;
   account.companions={...account.companions,[pet]:{rank:rank+1,branch}};
 }
-export function buildTraits(hero,items,pet,owned,petIds){
+export function buildTraits(hero,items,pet,owned,petIds,stable){
   const stats={},counts={};
   const add=(key,value)=>stats[key]=(stats[key]??0)+value;
   if(ascended(hero)){
@@ -92,6 +92,10 @@ export function buildTraits(hero,items,pet,owned,petIds){
   if(petIds){
     const {stats:bondStats}=activePetBonds(petIds);
     for(const [key,value] of Object.entries(bondStats))add(key,value);
+  }
+  if(stable){
+    const {stats:mountStats}=activeMountBonds({stable});
+    for(const [key,value] of Object.entries(mountStats))add(key,value);
   }
   return stats;
 }

@@ -17,8 +17,8 @@ import { Wardrobe } from "../custom/wardrobe.mjs";
 import {recordRun} from "../custom/journal.mjs";
 import {sampleFrame,queueHit,flushHits,recordHit,battleReport,splitLoot} from "../custom/field-tools.mjs";
 import {legends,weaponPower,tickLegend,recordBattle,riftSpec,resolveRift,ticket,titled} from "../custom/adventure-core.mjs";
-import {mountActor,updateRider,celebratePet,repackHdMountSheet,prepareHdMountSheet} from "../custom/companions.mjs";
-import {mounts,mountGrowth,selectMount,rarePets,hatchBoss} from "../custom/companions-core.mjs";
+import {mountActor,updateRider,celebratePet,repackHdMountSheet,prepareHdMountSheet,startPlazaMountRace,playMountEntrance} from "../custom/companions.mjs";
+import {mounts,mountGrowth,mountStyle,selectMount,rarePets,hatchBoss} from "../custom/companions-core.mjs";
 import {mountPlazaHub} from "../custom/experience.mjs";
 import {saveProfile,deleteProfile} from "../custom/experience-core.mjs";
 import {dress,positionCape,installActivityGuide,mountPlazaShortcuts,makeNpcTouchable} from "../custom/adventure.mjs";
@@ -224,7 +224,7 @@ return result}const my={head_top:"headTop",head_mid:"headMid",head_low:"headLow"
     if(!(!k||x<=0||!i.includes(k.job))&&(k.learn&&n.push(k.learn),!!AE(k,c,u))){if(k.stat&&o.push(M=>k.stat(M,x)),(p=k.gearStat)!=null&&p.weapons.includes(c??"")&&o.push(M=>k.gearStat.stat(M,x)),k.mod)for(const M of[k.mod.skill,...k.mod.also??[]]){const E=e[M]??(e[M]=sc());for(const[$,C]of Object.entries(M===k.mod.skill&&k.mod.own?{...k.mod.per,...k.mod.own}:k.mod.per)){const L=E;$==="splashR"?L.splashR=Math.max(L.splashR,C):L[$]+=C*x}k.mod.hit&&rI(E.hit,k.mod.hit(x)),(t[M]??(t[M]=[])).push({name:k.name,text:k.desc(x)})}k.start&&s.push(k.start)}}const h=i.map(v=>cI[v]).find(Boolean);if(h&&!Xv.has(c??"")){const v=e[b=Nu]??(e[b]=sc());v.dmg+=Vo(Y5(a,"weapon"))?h.twoHand:h.oneHand,v.cd+=h.cd??0,v.reach+=h.reach??0}for(const{inst:v}of zo(a)){const x=kn(v);(x.atk||x.matk||x.def)&&o.push(k=>{k.atk+=x.atk,k.matk+=x.matk,k.def+=x.def});for(const k of Ri(v))o.push(M=>k.apply(M,1));for(const{skill:k,dmg:M}of ME(v.affixes,ed(v.refine)*starMultiplier(v)))(e[k]??(e[k]=sc())).dmg+=M,(t[k]??(t[k]=[])).push({name:ea(v),text:d("+{p}% de daño",{p:Math.round(M*100)})});for(const k of v.cards){const M=k?Zt[k]:void 0;if(M)for(const E of M.bonuses)o.push($=>E.apply($,1))}if(v.jewels){const k=[];w_(v.jewels,Eh(v.itemId),r,e,sc,Nu,k,t);for(const M of k)o.push(E=>M.apply(E,1))}}if (i.includes("acolyte")) o.push(x=>applyRidewordBonus(x,i));
   o.push(x=>applyKnightsCardStats(x,a.stats));const _tedSet=evaluateSets(zo(a).map(v=>v.inst));o.push(x=>{applySetBonuses(x,_tedSet);isStandaloneGame()&&applySoloBalance(x);});const m=Zn(a);
   if(isStandaloneGame()){
-    const traits=buildTraits(hasGlastAdvancement(a)?a:{},zo(a).map(v=>v.inst),m?Pt().companions?.[m]:null,ownedCards(a,Zt),Ln().pets);
+    const traits=buildTraits(hasGlastAdvancement(a)?a:{},zo(a).map(v=>v.inst),m?Pt().companions?.[m]:null,ownedCards(a,Zt),Ln().pets,Pt().stable);
     o.push(x=>applySetBonuses(x,{statBonuses:traits}));
   }
   if(m)for(const v of F5(m))o.push(x=>v.apply(x,1));const f=zo(a).find(v=>v.slot==="weapon"),g=f?{itemId:f.inst.itemId,wtype:f.def.wtype}:null;
@@ -7140,7 +7140,8 @@ async function plazaOutfit(hero,ride){
   return parts;
 }
 function applyRide(lobby,ride){
-  mountActor(lobby.player,ride,key=>new cs(repackHdMountSheet(re.sheet(key)),"idle"),ride?mountGrowth(Pt(),ride):null);
+  const acc=Pt();
+  mountActor(lobby.player,ride,key=>new cs(repackHdMountSheet(re.sheet(key)),"idle"),ride?mountGrowth(acc,ride):null,mountStyle(acc));
 }
 function canRide(id){return !W&&pc===id&&ce?.map.name===Hf&&!southGateOpening}
 async function changeRide(id,key,previous){
@@ -7370,9 +7371,10 @@ if((q=pt[e])!=null&&q.story||(j=pt[e])!=null&&j.arena||glastStoryRun){const B=(N
     }
   }
   clearStaleRunBanners();const k=["fx_angelwing","fx_angelfeather","fx_angel","fx_firepillar","fx_blast"];
+  const entranceMount=standalone&&!n&&!i&&!m.story&&!e&&!cC(a)&&mountStyle(Pt()).entrance?Pt().stable?.active:null;
   const [M, , , glastActors] = await Promise.all([
     Ta(...styledAvatar(a),Qs(a)), re.loadMap(m.map),
-    re.loadSheets([...x,...k,...v?[Wo(oo(v))]:[]]),
+    re.loadSheets([...x,...k,...v?[Wo(oo(v))]:[],...entranceMount&&mounts[entranceMount]?[mounts[entranceMount].sheet]:[]]),
     showGlastStory ? loadGlastStoryAssets(!e || e.time <= 0 ||
       (e.glastRoute?.phase !== "duel" && e.glastRoute?.phase !== "escort" &&
         !e.mvpsKilled?.includes("dark_lord") && !e.bosses?.some(boss => boss.id === "dark_lord"))) : null,
@@ -7391,7 +7393,7 @@ if((q=pt[e])!=null&&q.story||(j=pt[e])!=null&&j.arena||glastStoryRun){const B=(N
     };
   }
   W.charExp=new Iw(a,{jobCap:m.jobCap,jobRank:stageJobRank(s),jobExp:m.jobExp,count:m.story?1:t.count,charExp:m.charExp}),W.look={look:characterSpriteLook(a),equip:Qs(a),promotion:a.promotion,awakened:awakened$(a)},W.recomputeStats();
-    if (glastSolo && hasGlastAdvancement(a)) W.charExp.jobCap = Wi(a);}if(OR(s,a.job),W.perksLeft=c?{reroll:0,reroll_card:0,banish:0,banish_up:0,focus:0,revive:0}:_I(),W.perksMax={...W.perksLeft},W.jobLabel=Ju(a),standalone&&!n&&!i&&!W.practice&&!W.seedChallenge&&attachGrowth(W,a),yt=new J6(W,standalone?titled(a.name,Pt().adventure):a.name,M),n?Ot=new FU(W,a.name,Yf(a),n):!c&&!a.dev&&a.id!=="dev"&&Uc()&&(mu=new HG(Ac(),()=>({name:a.name,look:Yf(a),stage:s,secs:(W==null?void 0:W.time)??0}))),c||W.setDifficulty(m.story?An:t),W.seedChallenge&&(()=>{const ef=W.seedChallenge.effects;W.mobHp*=ef.hpMult,W.mobDmg*=ef.dmgMult,W.stats&&(W.stats.damageMult*=ef.playerDmgMult,W.stats.expMult*=ef.expMult),ef.speedMult!==1&&(W.seedMobSpeedMult=ef.speedMult),setSeedBattleHud(W.seedChallenge)})(),!c&&!n&&(!m.story||isStandaloneGame())?oW(e?.difficulty?.pace??W.difficulty.pace??1):W1(),W.storyRewards=()=>R3(a,s),e?W.restore(e):W.openingDue=!c&&!m.story&&!W.script.arena,showGlastStory && (W.glastStory = new GlastHeimStory(W, { snapshot: e, character: a, assets: glastActors })),s===WINTER&&configureWinter(W,e),trial&&(trial.practice?configurePractice(W):configureTrialFloor(W,trial)),
+    if (glastSolo && hasGlastAdvancement(a)) W.charExp.jobCap = Wi(a);}if(OR(s,a.job),W.perksLeft=c?{reroll:0,reroll_card:0,banish:0,banish_up:0,focus:0,revive:0}:_I(),W.perksMax={...W.perksLeft},W.jobLabel=Ju(a),standalone&&!n&&!i&&!W.practice&&!W.seedChallenge&&attachGrowth(W,a),yt=new J6(W,standalone?titled(a.name,Pt().adventure):a.name,M),entranceMount&&mounts[entranceMount]&&void prepareHdMountSheet(re.sheet(mounts[entranceMount].sheet)).then(()=>{const acc=Pt();W&&!W.player.dead&&playMountEntrance(W,entranceMount,key=>new cs(repackHdMountSheet(re.sheet(key)),"walk"),mountGrowth(acc,entranceMount),mountStyle(acc),msg=>W.events.onLoot?.(msg))}),n?Ot=new FU(W,a.name,Yf(a),n):!c&&!a.dev&&a.id!=="dev"&&Uc()&&(mu=new HG(Ac(),()=>({name:a.name,look:Yf(a),stage:s,secs:(W==null?void 0:W.time)??0}))),c||W.setDifficulty(m.story?An:t),W.seedChallenge&&(()=>{const ef=W.seedChallenge.effects;W.mobHp*=ef.hpMult,W.mobDmg*=ef.dmgMult,W.stats&&(W.stats.damageMult*=ef.playerDmgMult,W.stats.expMult*=ef.expMult),ef.speedMult!==1&&(W.seedMobSpeedMult=ef.speedMult),setSeedBattleHud(W.seedChallenge)})(),!c&&!n&&(!m.story||isStandaloneGame())?oW(e?.difficulty?.pace??W.difficulty.pace??1):W1(),W.storyRewards=()=>R3(a,s),e?W.restore(e):W.openingDue=!c&&!m.story&&!W.script.arena,showGlastStory && (W.glastStory = new GlastHeimStory(W, { snapshot: e, character: a, assets: glastActors })),s===WINTER&&configureWinter(W,e),trial&&(trial.practice?configurePractice(W):configureTrialFloor(W,trial)),
     e&&W.serverDrops&&(W.runLoot=[],W.runCards=[],W.runEggs=[]),e&&Ot&&W.dropHostedWorld(),e&&W.dropCap&&!W.onDrop&&(W.onDrop=Qx),i&&(W.replayMoves=i.moves??q1(i.runs??[]),W.endless&&(W.endless.scripted=i.picks??[]),W.endless&&i.autoPicks&&(W.endless.autoPicks=!0)),i&&!ec){const T=performance.now();for(let N=0;W.ticks<i.ticks&&N<i.ticks*2;N++)W.tick(Is.STEP);const q=W.stateHash(),j=i.checks.findIndex((N,D)=>W.checks[D]!==N);bE={ok:q===i.hash,hash:q,expected:i.hash,ticks:W.ticks,ms:Math.round(performance.now()-T),firstBadCheck:j<0?-1:(j+1)*$1},console.info("[replay]",bE)}
   if (showGlastStory) {
     const game = W;
@@ -7928,6 +7930,7 @@ TedQol.init({
   dyeCount:hero=>Cn(hero)==='high_priest'?1:4,
   petId:Zn,petName:id=>d(Aa(id)),advanced:hasGlastAdvancement,
   pets:()=>Ln().pets,savePets:col=>{ww(col);window.dispatchEvent(new Event("ro-save-replaced"))},canRide,changeRide,refreshRide:id=>canRide(id)?tc(id):Promise.resolve(),
+  startMountRace:id=>canRide(id)&&startPlazaMountRace(ce,{account:Pt,saveAccount:acc=>{saveTrialAccount(acc);window.dispatchEvent(new Event("ro-save-replaced"))},refreshRide:cid=>canRide(cid)?tc(cid):Promise.resolve()},id,(msg,imp)=>yt?.toast(msg,imp?4:0)),
   eggToPet:eggId=>B5[Number(eggId)]??null,
   equipmentName:itemId=>kt(Number(itemId))||`裝備 #${itemId}`,
   equipmentCatalog:()=>Object.entries(Ae).filter(([eid,it])=>it&&!it.starter&&Number.isInteger(Number(eid))).map(([eid,it])=>({id:Number(eid),name:kt(Number(eid))||`裝備 #${eid}`,sub:`${ua.find(s=>s.gear===it.slot)?.name?d(ua.find(s=>s.gear===it.slot).name):it.slot} · T${it.tier??1}`})).sort((a,b)=>a.name.localeCompare(b.name,"zh-Hant")),
