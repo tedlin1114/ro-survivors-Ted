@@ -2,6 +2,8 @@ import {installTouchLayout} from './touch-layout.mjs';
 import {openJournal} from './journal.mjs';
 import {openAdventure} from './adventure.mjs';
 import {showCompanions} from './companions.mjs';
+import {openWishlist,celebrateWishlistDrop,openProfiles} from './experience.mjs';
+import {matchesWishlist} from './experience-core.mjs';
 import {openGrowth} from './ascension.mjs';
 import {resolveSet} from './field-tools.mjs';
 import { QUALITIES, equipmentPlan, saleCandidates, shouldFilterGear, makeBackup, validateBackup, restoreBackup, isLocalDeveloper } from './quality-of-life-core.mjs';
@@ -271,6 +273,8 @@ export const TedQol = {
     if (isLocalDeveloper(location.hostname)) import('./dev-autoplay.mjs').then(m=>{developer=m.createAutoplay(api,controls,message);}).catch(e=>message('本機掛機工具載入失敗：'+e.message,true));
   },
   companions(id,tab=0){handle(()=>showCompanions(api,id,modal,ready,tab))()},
+  wishlist(){handle(()=>openWishlist(api,modal,ready,message))()},
+  profiles(id,refresh){handle(()=>openProfiles(api,id,modal,ready,refresh,message))()},
   adventure(id,tab){handle(()=>openAdventure(api,id,modal,ready,tab))()},
   journal(id,tab){openJournal(api,id,modal,tab)},
   character(id,refresh){
@@ -279,6 +283,8 @@ export const TedQol = {
     let bar=$('ted-gear-tools');
     if(!bar){bar=el('div');bar.id='ted-gear-tools';$('cp-tab-equip')?.prepend(bar)}
     mountButton(bar,'ted-loadouts','配置／上鎖',()=>loadouts(id,sync));
+    mountButton(bar,'ted-profiles','角色配置',()=>openProfiles(api,id,modal,ready,sync,message));
+    mountButton(bar,'ted-wishlist','願望清單',()=>openWishlist(api,modal,ready,message));
     mountButton(bar,'ted-equip','一鍵穿裝',()=>previewEquipment(id,sync));
     mountButton(bar,'ted-build-planner','智慧配裝／流派',()=>{
       ready();
@@ -323,10 +329,21 @@ export const TedQol = {
       mountButton(bar,'ted-star','裝備升星 ★',()=>{ready();openStarUpgrade(api,id,modal,message,refresh);});
     }
   },
-  filter(game,kind,quality,special=false){return shouldFilterGear(game,kind,quality,prefs.minimum,special);},
+  filter(game,kind,quality,special=false,ref=null){
+    if(ref!=null&&api?.account&&matchesWishlist(api.account(),{kind,ref},api.eggToPet))return false;
+    return shouldFilterGear(game,kind,quality,prefs.minimum,special);
+  },
+  checkWishlistDrop(drop){
+    if(!api?.account||!drop)return false;
+    if(!matchesWishlist(api.account(),drop,api.eggToPet))return false;
+    const label=drop.kind==='card'?'卡片':drop.kind==='egg'?'寵物蛋':'裝備';
+    celebrateWishlistDrop(message,api.dropName(drop),label);
+    return true;
+  },
   reveal(game,drop){
     if(!api || game?.coop || !(['gear','card'].includes(drop.kind)||developer?.active(game)&&drop.kind==='egg') || !(prefs.compact || developer?.active(game)))return false;
-    message(`${drop.kind==='card'?'獲得卡片':drop.kind==='egg'?'獲得寵物蛋':'獲得裝備'}：${api.dropName(drop)}${QUALITIES[drop.quality]?' · '+QUALITIES[drop.quality]:''}`,drop.kind==='card'||drop.quality>=4);
+    const wished=matchesWishlist(api.account(),drop,api.eggToPet);
+    if(!wished)message(`${drop.kind==='card'?'獲得卡片':drop.kind==='egg'?'獲得寵物蛋':'獲得裝備'}：${api.dropName(drop)}${QUALITIES[drop.quality]?' · '+QUALITIES[drop.quality]:''}`,drop.kind==='card'||drop.quality>=4);
     if(game.state==='reveal')game.state='playing';return true;
   },
   tick(game){developer?.tick(game);},

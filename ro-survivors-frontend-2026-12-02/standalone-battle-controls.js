@@ -4,6 +4,14 @@ const AUTO_OPEN_KEY = "ro-survivors:battle-auto-open";
 const AUTO_CHOICES = ["autoPick", "autoChest", "autoDeity"];
 const AUTO_CHOICE_PREFIX = "ro-survivors:battle-choice:";
 
+export function getDashPreference(storage) {
+  try {
+    const value = (storage ?? globalThis.localStorage)?.getItem(AUTO_CHOICE_PREFIX + "allowDash");
+    if (value === "0") return false;
+  } catch {}
+  return true;
+}
+
 export function restoreBattleAutoChoices(game, storage) {
   try {
     const source = storage ?? globalThis.localStorage;
@@ -11,6 +19,8 @@ export function restoreBattleAutoChoices(game, storage) {
       const value = source?.getItem(AUTO_CHOICE_PREFIX + key);
       if (value === "1" || value === "0") game[key] = value === "1";
     }
+    const dash = source?.getItem(AUTO_CHOICE_PREFIX + "allowDash");
+    if (dash === "1" || dash === "0") game.allowDash = dash === "1";
   } catch { /* Session-only setting. */ }
 }
 
@@ -27,6 +37,7 @@ const ICONS = {
   autoPick: icon('<rect x="8" y="3" width="12" height="17" rx="2"/><path d="M4 7v13a2 2 0 0 0 2 2m5-10 2 2 4-4"/>'),
   autoChest: icon('<path d="M3 11h18v9H3Zm0 0V8a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v3M8 3v8m8-8v8"/><rect x="10" y="10" width="4" height="5" rx="1"/>'),
   autoDeity: icon('<ellipse cx="12" cy="5" rx="6" ry="2"/><path d="m12 9 2.2 4.5 4.8.7-3.5 3.4.8 4.8-4.3-2.3-4.3 2.3.8-4.8-3.5-3.4 4.8-.7Z"/>'),
+  allowDash: icon('<path d="M5 12h12m-4-5 5 5-5 5"/><path d="M3 7h4M3 17h4"/>'),
   speed: icon('<path d="m3 5 9 7-9 7Zm9 0 9 7-9 7"/>'),
 };
 
@@ -91,7 +102,7 @@ export function canSimplifyBattleDrop(drop) {
 }
 
 export function battleControlKeys(game) {
-  return game.standaloneParty ? ["autoPick", "autoChest", "autoDeity"] : ["speed", "compact", "autoPick", "autoChest", "autoDeity"];
+  return game.standaloneParty ? ["autoPick", "autoChest", "autoDeity", "allowDash"] : ["speed", "compact", "autoPick", "autoChest", "autoDeity", "allowDash"];
 }
 
 export function mountBattleControls({ game, enabled, text, getSpeed, setSpeed,
@@ -113,6 +124,7 @@ export function mountBattleControls({ game, enabled, text, getSpeed, setSpeed,
     autoPick: () => text("Auto habilidades", "Auto skills", "自動選取卡片", "Habilidades auto", "スキル自動"),
     autoChest: () => text("Auto cofres", "Auto chests", "自動選取寶箱", "Baús auto", "宝箱自動"),
     autoDeity: () => text("Auto Deity", "Auto deity", "自動選取神祇", "Deity auto", "神格自動"),
+    allowDash: () => text("Habilidades de desplazamiento", "Movement skills", "位移技能自動施放", "Skills de avanço", "移動スキル自動"),
     speed: () => text("Velocidad", "Battle speed", "戰鬥加速", "Velocidade", "戦闘速度"),
   };
   const shortLabels = {
@@ -120,6 +132,7 @@ export function mountBattleControls({ game, enabled, text, getSpeed, setSpeed,
     autoPick: () => text("Cartas", "Cards", "選取卡片", "Cartas", "スキル"),
     autoChest: () => text("Cofre", "Chest", "選取寶箱", "Baú", "宝箱"),
     autoDeity: () => text("Deity", "Deity", "選取神祇", "Deity", "神格"),
+    allowDash: () => text("Avance", "Dash", "位移技能", "Avanço", "移動技"),
     speed: () => `${getSpeed()}×`,
   };
   const hints = {
@@ -127,6 +140,7 @@ export function mountBattleControls({ game, enabled, text, getSpeed, setSpeed,
     autoPick: text("Prioriza las habilidades enfocadas; las demás se eligen al azar.", "Prefer focused skills; otherwise choose at random.", "優先選擇已標記的技能，其餘依原規則隨機選擇。", "Prioriza habilidades marcadas; senão escolhe ao acaso.", "指定したスキルを優先し、それ以外はランダムに選びます。"),
     autoChest: text("Elige premios compatibles; los reemplazos se eligen a mano.", "Choose compatible rewards; select replacements by hand.", "自動選擇相容獎勵；需要替換現有物品時仍手動選擇。", "Escolhe prêmios compatíveis; trocas são manuais.", "適合する報酬を自動選択し、装備交換は手動で選びます。"),
     autoDeity: text("En Nv 20 la Deity va a la skill con más mejoras; en empate, a la enfocada.", "At Lv 20 the deity goes to your most-upgraded skill; a focused one wins a tie.", "Lv 20 時神祇自動放到升級次數最多的技能；同分時優先已標記的技能。", "No Nv 20 a Deity vai para a skill mais melhorada; no empate, a marcada.", "Lv 20 で神格を最も強化したスキルに付けます。同数なら指定したスキルを優先します。"),
+    allowDash: text("Desactívalo para pausar cargas, saltos y teletransportes automáticos.", "Turn off to pause auto-casting dashes, charges and blinks into crowds.", "關閉時暫停自動施放衝鋒、瞬移與後跳等位移技能，避免誤衝進怪群或首領預警區。", "Desative para pausar avanços e saltos automáticos.", "オフにすると突進・瞬間移動などの自動発動を止めます。"),
     speed: text("Cambiar 1× → 2× → 3× → 4× → 5× → 1×", "Cycle 1× → 2× → 3× → 4× → 5× → 1×", "點擊切換 1× → 2× → 3× → 4× → 5× → 1×", "Alternar 1× → 2× → 3× → 4× → 5× → 1×", "1× → 2× → 3× → 4× → 5× → 1× の順に切り替え"),
   };
   const buttons = new Map();
@@ -175,6 +189,8 @@ export function mountBattleControls({ game, enabled, text, getSpeed, setSpeed,
       else if (key === "compact") {
         compact = !compact;
         try { settingsStorage?.setItem(COMPACT_KEY, compact ? "1" : "0"); } catch { /* Session-only setting. */ }
+      } else if (key === "allowDash") {
+        setBattleAutoChoice(game, "allowDash", game.allowDash === false, settingsStorage);
       } else {
         setBattleAutoChoice(game, key, !game[key], settingsStorage);
         resolveBattleAutoChoice(game, key, { pickLevel, pickChest, closePicker });
@@ -196,7 +212,7 @@ export function mountBattleControls({ game, enabled, text, getSpeed, setSpeed,
   let signature = "";
   function update() {
     root.hidden = game.state === "over";
-    const state = [compact, autoOpen, game.autoPick, game.autoChest, game.autoDeity, getSpeed(), game.player.dead, labels.speed()];
+    const state = [compact, autoOpen, game.autoPick, game.autoChest, game.autoDeity, game.allowDash !== false, getSpeed(), game.player.dead, labels.speed()];
     const next = JSON.stringify(state);
     if (signature === next) return;
     signature = next;
@@ -208,7 +224,7 @@ export function mountBattleControls({ game, enabled, text, getSpeed, setSpeed,
     const on = text("Sí", "On", "開", "Ligado", "オン");
     const off = text("No", "Off", "關", "Desligado", "オフ");
     for (const [key, button] of buttons) {
-      const active = key === "compact" ? compact : key === "speed" ? getSpeed() > 1 : !!game[key];
+      const active = key === "compact" ? compact : key === "speed" ? getSpeed() > 1 : key === "allowDash" ? game.allowDash !== false : !!game[key];
       const suffix = key === "speed" ? ` ${getSpeed()}×` : `${text(": ", ": ", "：", ": ", "：")}${active ? on : off}`;
       const fullLabel = labels[key]() + suffix;
       button.querySelector(".battle-control-label").textContent = shortLabels[key]();

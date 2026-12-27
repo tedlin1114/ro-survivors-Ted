@@ -1,0 +1,47 @@
+.ted-exp-dialog[open]{display:flex;flex-direction:column;width:min(640px,96vw);max-height:92dvh;padding:14px;overflow:hidden}
+.ted-exp-dialog>div:first-of-type{display:flex;flex-direction:column;min-height:0;gap:8px}
+.ted-exp-dialog nav,.exp-tools,.exp-row,.exp-profile-head,.exp-profile-btns,.exp-pager,.plaza-quick-row{display:flex;gap:6px;align-items:center}
+.ted-exp-dialog nav button{flex:1;min-height:34px}
+.ted-exp-dialog [aria-pressed=true]{background:#315891;color:#fff;text-shadow:none}
+.exp-tools{flex-wrap:wrap}
+.exp-tools input[type=search]{flex:1;min-width:140px;font:inherit;color:#253752;background:#fff;border:1px solid #93aacf;border-radius:6px;padding:4px 8px}
+.exp-check{display:inline-flex;align-items:center;gap:4px;font-size:13px;white-space:nowrap}
+.exp-chips{display:flex;flex-wrap:wrap;gap:4px;max-height:82px;overflow:auto;padding:4px 0}
+.exp-chip{font-size:12px!important;min-height:26px!important;padding:2px 8px!important;background:#fff6dc!important;border-color:#d8a94c!important;color:#5a3900!important}
+.exp-list{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;display:flex;flex-direction:column;gap:6px;padding:2px}
+.exp-row{justify-content:space-between;border:1px solid #b8c9e2;background:#fff;border-radius:10px;padding:8px 10px}
+.exp-row.active{background:#fff8e3;border-color:#d8a94c}
+.exp-row>div:first-child{flex:1;min-width:0}
+.exp-row b{display:block;font-size:14px}
+.exp-muted{display:block;color:#5a6d87;font-size:12px}
+.exp-profile-head input{flex:1;min-width:0;max-width:180px;font:inherit;font-weight:700;color:#253752;background:#f7faff;border:1px solid #9bb2d4;border-radius:6px;padding:2px 6px}
+.exp-profile-btns{flex:0 0 auto;flex-wrap:wrap}
+.exp-pager{justify-content:center;padding:4px 0}
+.ted-exp-dialog .ted-actions{margin-top:6px;align-items:center}
+.ted-exp-dialog [role=status]{flex:1;font-size:13px}
+
+/* Batch 64: Plaza Compass Navigator & Collapsible Dock */
+#lobby-place .plaza-shortcuts{max-height:min(76dvh,540px);overflow:auto;overscroll-behavior:contain;width:min(310px,88vw)}
+.plaza-hub-extra{display:flex;flex-direction:column;gap:6px;margin-top:6px;padding-top:6px;border-top:1px solid rgba(120,150,196,.35)}
+.plaza-quick-row .ro-btn{flex:1;min-height:30px;font-size:12px}
+.plaza-nav-title{font-size:12px;font-weight:800;color:#28497d;letter-spacing:.02em}
+.plaza-nav-groups{display:flex;flex-direction:column;gap:6px}
+.plaza-nav-label{display:block;font-size:11px;font-weight:700;color:#556b8b;margin-bottom:3px}
+.plaza-nav-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.plaza-npc-btn{min-height:28px!important;font-size:12px!important;padding:2px 6px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plaza-dock-btn{width:100%;min-height:30px!important;font-size:12px!important}
+#lobby-actions.plaza-dock-folded{display:none!important}
+.plaza-dock-pill{position:fixed;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:4;min-height:36px;padding:4px 14px;box-shadow:0 3px 10px rgba(15,30,55,.28)}
+.plaza-dock-pill[hidden]{display:none!important}
+
+@media(max-width:520px){
+  .exp-profile{flex-wrap:wrap}
+  .exp-profile-btns{width:100%}
+  .exp-profile-btns .ro-btn{flex:1}
+}
+@media(max-height:500px){
+  .ted-exp-dialog[open]{max-height:96dvh;padding:9px 12px}
+  .ted-exp-dialog h1{font-size:16px;margin-bottom:6px}
+  .ted-exp-dialog .ted-actions{position:absolute;top:0;right:10px;max-width:65%}
+  .ted-exp-dialog .ted-actions button{min-height:28px}
+}
