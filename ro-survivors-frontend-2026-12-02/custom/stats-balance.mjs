@@ -121,7 +121,11 @@ export function mountStatAllocator(api, charId, modal, notify, refresh) {
     fillBtn.disabled = left < 2;
     const resetBtn = btn('重置並套用推薦', () => openPreview('reset'), 'ro-btn small');
     resetBtn.id = 'ted-stat-reset-apply';
-    btns.append(fillBtn, resetBtn);
+    const toSkillsBtn = btn('切換技能組 →', () => {
+      document.querySelector('#charpanel .tab-btn[data-tab="talents"]')?.click();
+    }, 'ro-btn small');
+    toSkillsBtn.id = 'ted-stat-to-skills';
+    btns.append(fillBtn, resetBtn, toSkillsBtn);
 
     row.append(titleWrap, btns);
     const desc = el('div', `${preset.desc}（單人模式已啟用攻擊強度與成長節奏平衡強化）`, 'ted-ng-info');

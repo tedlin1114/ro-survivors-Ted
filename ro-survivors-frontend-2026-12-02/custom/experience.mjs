@@ -124,7 +124,7 @@ export function openWishlist(api,modal,ready,message){
 }
 
 export function celebrateWishlistDrop(message,name,kindLabel){
-  message(`★ 願望清單掉落！【${kindLabel}】${name}`,true);
+  message(`★ 願望清單掉落【${kindLabel}】${name}`,true);
   celebratePet();
 }
 

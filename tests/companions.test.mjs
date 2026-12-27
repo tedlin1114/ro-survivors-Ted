@@ -142,7 +142,13 @@ test('wizard skill FX preload and STR lazy-load guards are present in build chun
   assert.match(mainJs,/"fx_firepillar","fx_blast"/);
   assert.match(slJs,/if\(!this\.data\.ready\)\{this\.waitMs=/);
   assert.match(slJs,/"str_meteor1","str_meteor2","str_meteor3","str_meteor4","str_firehit"/);
+  assert.match(slJs,/"str_freeze"/);
+  assert.match(slJs,/u==="tex_ice"\?"\?v=ice2":""/);
   assert.match(slJs,/function C1\(t,e,a,o=\{\}\)\{const sh=Ma\.sheets\.get\(t\);if\(!sh\|\|!sh\.loaded\)/);
+  const icePng=readFileSync(new URL('../ro-survivors-frontend-2026-12-02/assets/fxtex/tex_ice.png',import.meta.url));
+  assert.equal(icePng.readUInt32BE(0),0x89504e47);
+  assert.equal(icePng.readUInt32BE(16),128);
+  assert.equal(icePng.readUInt32BE(20),128);
 });
 
 test('shipped companion metadata, eight directions and egg images are complete',()=>{

@@ -59,6 +59,11 @@
 
 .ted-stat-bar{background:#eef5ff;border:1px solid #96b2dd;border-radius:10px;padding:8px 12px;margin:0 0 10px;color:#1e3557;font-size:12px}
 .ted-stat-title{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ted-skill-bar{display:flex;flex-direction:column;gap:6px}
+.ted-skill-pills{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ted-skill-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ted-skill-opt{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#223a5e}
+.ted-skill-diff{background:#e7f0ff;border:1px solid #9fb8df;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:12px;display:flex;flex-direction:column;gap:4px}
 
 .ted-full{width:100%;box-sizing:border-box;margin:4px 0 8px}
 .ted-cloud-ok{border-color:#2c8a50!important;background:#e4f7ec!important;color:#12512a!important}

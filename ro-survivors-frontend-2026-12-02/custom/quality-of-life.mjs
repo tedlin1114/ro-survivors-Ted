@@ -10,6 +10,7 @@ import { QUALITIES, equipmentPlan, saleCandidates, shouldFilterGear, makeBackup,
 import { openCardWorkshop, openStarUpgrade, openAffixReroll } from './progression.mjs';
 import { mountSetSummary, mountNgSelector, syncNgHudBadge, handleNgRunEnd } from './sets-ng.mjs';
 import { mountStatAllocator } from './stats-balance.mjs';
+import { mountSkillRespec } from './skill-respec.mjs';
 import { initCloudSync } from './cloud-sync.mjs';
 import { initOnlineSocial } from './online-social.mjs';
 import { mountFloatingChat } from './floating-chat.mjs';
@@ -279,7 +280,7 @@ export const TedQol = {
   journal(id,tab){openJournal(api,id,modal,tab)},
   character(id,refresh){
     if(!api?.offline())return;
-    const sync=()=>{refresh();mountSetSummary(api,id,modal);mountStatAllocator(api,id,modal,message,sync);};
+    const sync=()=>{refresh();mountSetSummary(api,id,modal);mountStatAllocator(api,id,modal,message,sync);mountSkillRespec(api,id,modal,message,sync);};
     let bar=$('ted-gear-tools');
     if(!bar){bar=el('div');bar.id='ted-gear-tools';$('cp-tab-equip')?.prepend(bar)}
     mountButton(bar,'ted-loadouts','配置／上鎖',()=>loadouts(id,sync));
@@ -296,6 +297,7 @@ export const TedQol = {
     mountButton(bar,'ted-growth','角色養成',()=>openGrowth(api,id,modal,sync,ready));
     mountSetSummary(api,id,modal);
     mountStatAllocator(api,id,modal,message,sync);
+    mountSkillRespec(api,id,modal,message,sync);
     mountButton($('cp-tab-cards'),'ted-card-workshop','卡片回收／合成',()=>{ready();openCardWorkshop(api,modal,message,sync);});
   },
   stages(){
