@@ -20,6 +20,7 @@ import {legends,weaponPower,tickLegend,recordBattle,riftSpec,resolveRift,ticket,
 import {mountActor,updateRider,celebratePet,repackHdMountSheet,prepareHdMountSheet,startPlazaMountRace,playMountEntrance} from "../custom/companions.mjs";
 import {mounts,mountGrowth,mountStyle,selectMount,rarePets,hatchBoss} from "../custom/companions-core.mjs";
 import {mountPlazaHub} from "../custom/experience.mjs";
+import {skillSet,assignSkills,checkSkills,sameSkills,TEST_SECONDS,measurePractice} from "../custom/skill-kit-core.mjs";
 import {saveProfile,deleteProfile} from "../custom/experience-core.mjs";
 import {dress,positionCape,installActivityGuide,mountPlazaShortcuts,makeNpcTouchable} from "../custom/adventure.mjs";
 import {ascended,careers,ownedCards,buildTraits,tickGrowth,endlessSpec,settleSky} from "../custom/ascension-core.mjs";
@@ -7379,7 +7380,7 @@ if((q=pt[e])!=null&&q.story||(j=pt[e])!=null&&j.arena||glastStoryRun){const B=(N
       (e.glastRoute?.phase !== "duel" && e.glastRoute?.phase !== "escort" &&
         !e.mvpsKilled?.includes("dark_lord") && !e.bosses?.some(boss => boss.id === "dark_lord"))) : null,
     re.ensureBattleAssets(),
-  ]);ve("loading"),Gt.hide(),Ht=a,Js=!1;const E={onLevelUp:T=>{const q=W;if(q.autoPick){queueMicrotask(()=>{W!==q||q.state!=="levelup"||q.pendingLevelUps<=0||(q.choose(dE(q,T)),q.state!=="levelup"&&Ts())});return}Gw(q,T,j=>{q.pickShield(cE),q.choose(j)},void 0,()=>{q.autoPick=!0,rf(),ve("skill-tip");const j=q.hand&&"level"in q.hand?q.hand.level:T;q.choose(dE(q,j)),q.state!=="levelup"&&Ts()}),Ts()},onSkillDeity:T=>{const q=W,j=WE(q.level);if(wantsAutoDeity(q)||TedQol.auto(q)){queueMicrotask(()=>{if(W!==q||q.state!=="levelup")return;const choice=pickSkillDeity(q,q.skillDeitySkills());if(choice){q.chooseSkillDeity(choice);Ts()}});return;}ml({bar:[{label:S("Auto Deity","Auto deity","自動神祇","Deity auto","神格自動"),title:S("Elige esta y las siguientes Deity sola, en la skill con más mejoras, sin parar la partida.","Pick this and later deities on its own, on your most-upgraded skill, without pausing.","自動選擇本次及之後的神祇（升級次數最多的技能），遊戲不會暫停。","Escolhe esta e as próximas Deity sozinha, na skill mais melhorada, sem pausar.","今回以降の神格を、最も強化したスキルに自動で付けます。ゲームは止まりません。"),run:()=>{if(W!==q||!q.needsSkillDeity())return;setBattleAutoChoice(q,"autoDeity",!0),rf(),ve("skill-tip");const N=pickSkillDeity(q,q.skillDeitySkills());N&&q.chooseSkillDeity(N),Ts()}}],title:d("Elige tu Deity"),subtitle:d("Solo una: sube un rango cada {n} niveles",{n:Hu.every}),cards:T.map(N=>{const D=q.weapons.find(R=>R.id===N);return{color:"#a07ae0",icon:bn(N)?nl(q,N):re.icons.get(we[N].icon)??"",badge:d("Deity"),name:`${we[N].name} Deity`,sub:d("Rango {n}",{n:j}),lines:D?so.deityTexts(D,j):[]}}),compact:!0,onPick:N=>{W===q&&(q.chooseSkillDeity(T[N]),Ts())}}),Ts()},onChest:(T,q)=>{const j=W,N=B=>B.filter(U=>{const z=j.runItems.slots.get(U.slot);return!z||z.item===U.item});if(j.autoChest){const B=N(T);if(B.length){queueMicrotask(()=>{W!==j||j.state!=="levelup"||(j.chooseChest(uE(j,B)),j.state!=="levelup"&&Ts())});return}}const D=B=>{j.pickShield(cE),j.chooseChest(B)},R=()=>{j.autoChest=!0;const B=j.hand&&"chest"in j.hand?j.hand.chest:T,U=N(B);if(!U.length)return void _b(j,B,q,D,{fresh:[]});rf(),ve("skill-tip"),j.chooseChest(uE(j,U)),j.state!=="levelup"&&Ts()};_b(j,T,q,D,void 0,j.autoChest?void 0:R),Ts()},onRoulette:(T,q)=>TedQol.auto(W)?q():m4(W,T,q),onLoot:(T,q)=>yt==null?void 0:yt.toast(T,q),onDrop:T=>(TedQol.checkWishlistDrop?.(T),TedQol.reveal(W,T)?void 0:yt==null?void 0:yt.reveal(T,()=>{(W==null?void 0:W.state)==="reveal"&&(W.state="playing")})),onGameOver:T=>{Ko||(Ot==null||Ot.gameOver(T),Pc(T))},onBosses:T=>yt==null?void 0:yt.bosses(T),onAnnounce:T=>!er&&(yt==null?void 0:yt.announce(T)),onBanhammer:()=>!er&&(yt==null?void 0:yt.banhammer())};if(c){const T=a.id,q=(u==null?void 0:u.last)??Math.max(1,Wc(a));gE=(u==null?void 0:u.wave)??Math.min(o,q),yE=u?{char:a,wave:u.wave,seed:u.seed,preset:u.preset??null}:{char:a,wave:gE,seed:(i==null?void 0:i.seed)??Gk(),tune:(i==null?void 0:i.tune)??QA()};const j=()=>{const D=W,R=()=>window.setTimeout(()=>W===D&&(W==null?void 0:W.endless)&&Pc(!0),4e3),B=D==null?void 0:D.endless;B&&!B.failed?q3(B.wave.n,R):R()},N={onStart:()=>{},onCleared:()=>{},onComplete:()=>{}};if(W=t9(Es,M,E,yE,i?N:u?{...N,onComplete:j,onPick:D=>{!er&&Qt?.local&&Qt.checkpoint();Rm(D)},onStart:()=>{!er&&Qt?.local&&Qt.checkpoint()},onCleared:(D,R)=>{!er&&Qt?.local&&Qt.clearFloor(D,R)}}:{onPick:Rm,onStart:D=>qu(T,R=>R.reached=Math.max(R.reached,D)),onCleared:(D,R)=>qu(T,B=>{B.best=Math.max(B.best,D),B.earned+=R,B.reached=Math.max(B.reached,Math.min(D+1,q))}),onComplete:j}),Qt==null||Qt.attach(W,D=>Gg(D.endless)),Qt){const D=W;Qt.onGone=()=>W===D&&!Js&&Pc(!1,!0)}!i&&W.endless&&rW(W.endless,u?u.best??0:Xn(a).best),!i&&!h&&((C=W.endless)!=null&&C.offer)&&Rm(W.endless)}else{const _seedChal=pendingSeedChallenge;pendingSeedChallenge=null;sw(_seedChal?_seedChal.seed:Gk()),W=new Is(Es,Oc(a),M,yg(a),E,s),W.journalKey=standalone?journalKey(a.id):null,W.practice=trial?.practice??null,W.seedChallenge=_seedChal,W.standaloneParty=localParty,W.localStageLoot=standalone&&!i&&(!n||!!localParty),W.serverLoot=!standalone&&zv(a),W.serverDrops=b,W.dropCap=b?p.cap??null:null,W.dropSeed=W.dropCap&&p.seed?p.seed:null,W.incenseNote="inc"in p&&p.inc?a.name:null;const T=b?(L=m.rare)==null?void 0:L.id:void 0;T&&(W.rareAsk=async()=>{const q=await tB();return q&&await Promise.race([re.loadSheets([T]).catch(()=>{}),new Promise(j=>window.setTimeout(j,15e3))]),q}),W.onDrop=W.dropCap?Qx:null;
+  ]);ve("loading"),Gt.hide(),Ht=a,Js=!1;const E={onLevelUp:T=>{const q=W;if(q.autoPick){queueMicrotask(()=>{W!==q||q.state!=="levelup"||q.pendingLevelUps<=0||(q.choose(dE(q,T)),q.state!=="levelup"&&Ts())});return}Gw(q,T,j=>{q.pickShield(cE),q.choose(j)},void 0,()=>{q.autoPick=!0,rf(),ve("skill-tip");const j=q.hand&&"level"in q.hand?q.hand.level:T;q.choose(dE(q,j)),q.state!=="levelup"&&Ts()}),Ts()},onSkillDeity:T=>{const q=W,j=WE(q.level);if(wantsAutoDeity(q)||TedQol.auto(q)){queueMicrotask(()=>{if(W!==q||q.state!=="levelup")return;const choice=pickSkillDeity(q,q.skillDeitySkills());if(choice){q.chooseSkillDeity(choice);Ts()}});return;}ml({bar:[{label:S("Auto Deity","Auto deity","自動神祇","Deity auto","神格自動"),title:S("Elige esta y las siguientes Deity sola, en la skill con más mejoras, sin parar la partida.","Pick this and later deities on its own, on your most-upgraded skill, without pausing.","自動選擇本次及之後的神祇（升級次數最多的技能），遊戲不會暫停。","Escolhe esta e as próximas Deity sozinha, na skill mais melhorada, sem pausar.","今回以降の神格を、最も強化したスキルに自動で付けます。ゲームは止まりません。"),run:()=>{if(W!==q||!q.needsSkillDeity())return;setBattleAutoChoice(q,"autoDeity",!0),rf(),ve("skill-tip");const N=pickSkillDeity(q,q.skillDeitySkills());N&&q.chooseSkillDeity(N),Ts()}}],title:d("Elige tu Deity"),subtitle:d("Solo una: sube un rango cada {n} niveles",{n:Hu.every}),cards:T.map(N=>{const D=q.weapons.find(R=>R.id===N);return{color:"#a07ae0",icon:bn(N)?nl(q,N):re.icons.get(we[N].icon)??"",badge:d("Deity"),name:`${we[N].name} Deity`,sub:d("Rango {n}",{n:j}),lines:D?so.deityTexts(D,j):[]}}),compact:!0,onPick:N=>{W===q&&(q.chooseSkillDeity(T[N]),Ts())}}),Ts()},onChest:(T,q)=>{const j=W,N=B=>B.filter(U=>{const z=j.runItems.slots.get(U.slot);return!z||z.item===U.item});if(j.autoChest){const B=N(T);if(B.length){queueMicrotask(()=>{W!==j||j.state!=="levelup"||(j.chooseChest(uE(j,B)),j.state!=="levelup"&&Ts())});return}}const D=B=>{j.pickShield(cE),j.chooseChest(B)},R=()=>{j.autoChest=!0;const B=j.hand&&"chest"in j.hand?j.hand.chest:T,U=N(B);if(!U.length)return void _b(j,B,q,D,{fresh:[]});rf(),ve("skill-tip"),j.chooseChest(uE(j,U)),j.state!=="levelup"&&Ts()};_b(j,T,q,D,void 0,j.autoChest?void 0:R),Ts()},onRoulette:(T,q)=>TedQol.auto(W)?q():m4(W,T,q),onLoot:(T,q)=>yt==null?void 0:yt.toast(T,q),onDrop:T=>(TedQol.checkWishlistDrop?.(T),TedQol.reveal(W,T)?void 0:yt==null?void 0:yt.reveal(T,()=>{(W==null?void 0:W.state)==="reveal"&&(W.state="playing")})),onGameOver:T=>{Ko||(Ot==null||Ot.gameOver(T),Pc(T))},onBosses:T=>yt==null?void 0:yt.bosses(T),onAnnounce:T=>!er&&(yt==null?void 0:yt.announce(T)),onBanhammer:()=>!er&&(yt==null?void 0:yt.banhammer())};if(c){const T=a.id,q=(u==null?void 0:u.last)??Math.max(1,Wc(a));gE=(u==null?void 0:u.wave)??Math.min(o,q),yE=u?{char:a,wave:u.wave,seed:u.seed,preset:u.preset??null}:{char:a,wave:gE,seed:(i==null?void 0:i.seed)??Gk(),tune:(i==null?void 0:i.tune)??QA()};const j=()=>{const D=W,R=()=>window.setTimeout(()=>W===D&&(W==null?void 0:W.endless)&&Pc(!0),4e3),B=D==null?void 0:D.endless;B&&!B.failed?q3(B.wave.n,R):R()},N={onStart:()=>{},onCleared:()=>{},onComplete:()=>{}};if(W=t9(Es,M,E,yE,i?N:u?{...N,onComplete:j,onPick:D=>{!er&&Qt?.local&&Qt.checkpoint();Rm(D)},onStart:()=>{!er&&Qt?.local&&Qt.checkpoint()},onCleared:(D,R)=>{!er&&Qt?.local&&Qt.clearFloor(D,R)}}:{onPick:Rm,onStart:D=>qu(T,R=>R.reached=Math.max(R.reached,D)),onCleared:(D,R)=>qu(T,B=>{B.best=Math.max(B.best,D),B.earned+=R,B.reached=Math.max(B.reached,Math.min(D+1,q))}),onComplete:j}),Qt==null||Qt.attach(W,D=>Gg(D.endless)),Qt){const D=W;Qt.onGone=()=>W===D&&!Js&&Pc(!1,!0)}!i&&W.endless&&rW(W.endless,u?u.best??0:Xn(a).best),!i&&!h&&((C=W.endless)!=null&&C.offer)&&Rm(W.endless)}else{const _seedChal=pendingSeedChallenge;pendingSeedChallenge=null;sw(_seedChal?_seedChal.seed:(trial?.practice?.comparison?.seed??Gk())),W=new Is(Es,Oc(a),M,yg(a),E,s),W.journalKey=standalone?journalKey(a.id):null,W.practice=trial?.practice??null,W.seedChallenge=_seedChal,W.standaloneParty=localParty,W.localStageLoot=standalone&&!i&&(!n||!!localParty),W.serverLoot=!standalone&&zv(a),W.serverDrops=b,W.dropCap=b?p.cap??null:null,W.dropSeed=W.dropCap&&p.seed?p.seed:null,W.incenseNote="inc"in p&&p.inc?a.name:null;const T=b?(L=m.rare)==null?void 0:L.id:void 0;T&&(W.rareAsk=async()=>{const q=await tB();return q&&await Promise.race([re.loadSheets([T]).catch(()=>{}),new Promise(j=>window.setTimeout(j,15e3))]),q}),W.onDrop=W.dropCap?Qx:null;
   if(localFestival&&m.rare&&!e){
     const incense=useLocalFestivalIncense();
     if(incense)W.incenseNote=a.name;
@@ -7752,13 +7753,45 @@ function configureWinter(game,snapshot){
   const snow=document.createElement("div");snow.id="ted-snow";document.body.append(snow);
   game.events.onAnnounce(rare?"雪夜祭 · 卡崙將現身":"雪夜祭 · 留意暴風雪預警");
 }
+// Two independent practice runs, using copies of the same hero and one common RNG seed.
+function startSkillComparison(id,set,count,titles){
+  const hero=st(id);
+  if(!hero||!ce||pc!==id||W||X0||!isStandaloneGame()||en()||ce.inParty()||pendingSeedChallenge)
+    throw Error("請在單人廣場開啟技能試打。");
+  const draft=structuredClone(hero);
+  checkedSkillChange(draft,set,false);
+  const comparison={id,heroes:[hero,draft],titles,seed:Gk(),count:count===6?6:1,results:[]};
+  document.getElementById("cp-back").click();
+  Ws();
+  void launchSkillRound(comparison);
+}
+async function launchSkillRound(comparison){
+  const hero=structuredClone(comparison.heroes[comparison.results.length]);
+  const practice={comparison,count:comparison.count,cards:0,slots:[]};
+  try{
+    await Zi(hero,null,{...An},"prontera",null,1,null,null,null,{practice});
+  }catch(error){
+    console.error(error);ve("loading");await os(comparison.id);
+    qe("技能組試打","無法載入技能，已保留原配點。",[{label:"返回"}]);
+  }
+}
 function configurePractice(game){
   const cfg=game.practice;
   game.script={...game.script,bosses:[],runLength:300};
   game.skillDeityPending=false;game.charExp.kill=()=>{};game.dropGem=()=>{};game.dropPickup=()=>{};
   game.localStageLoot=false;game.openingDue=false;game.god=true;game.pickups.length=0;
-  game.weapons.length=0;game.slots.length=0;game.basicAttack=cfg.skill;
-  game.addWeapon(cfg.skill,false);
+  if(cfg.comparison){
+    // Retain native basic attacks and starting skills, then activate learned attacks.
+    for(const key of new Set(game.loadout.learned)){
+      const def=we[key];
+      if(!def?.create||game.weapons.some(w=>w.id===key))continue;
+      if(def.needsShield&&!game.loadout.shield||def.weapons&&!def.weapons.includes(game.loadout.weapon?.wtype))continue;
+      game.addWeapon(key);
+    }
+  }else{
+    game.weapons.length=0;game.slots.length=0;game.basicAttack=cfg.skill;
+    game.addWeapon(cfg.skill,false);
+  }
   const weapon=game.weapons[0];cfg.applied=0;
   for(let i=0;i<cfg.cards;i++){
     const upgrade=weapon.rollTower(0,game);if(!upgrade)break;
@@ -7775,18 +7808,39 @@ function configurePractice(game){
     if(mob){mob.maxHp=mob.hp=1e12;mob.damage=0;mob.speedMult=0;}
   }
   const hud=document.getElementById("trial-floor-status");hud.hidden=false;
-  game.events.onAnnounce("測試開始 · 暫停可提前結算");
+  game.events.onAnnounce(cfg.comparison?(cfg.comparison.results.length?"B · 預覽配點":"A · 目前配點")+" · 暫停可退出試打":"測試開始 · 暫停可提前結算");
 }
 function tickPractice(game){
   let total=0;
   for(const log of game.dmgLog.values())for(const n of log.values())total+=n;
-  document.getElementById("trial-floor-status").textContent="技能測試 · "+Math.ceil(300-game.time)+" 秒 · DPS "+Math.round(total/Math.max(.1,game.time));
-  if(game.time>=300)finishPractice(game);
+  const comparison=game.practice.comparison,duration=comparison?TEST_SECONDS:300;
+  const label=comparison?(comparison.results.length?"B · 預覽":"A · 目前"):"技能測試";
+  document.getElementById("trial-floor-status").textContent=label+" · "+Math.ceil(duration-game.time)+" 秒 · DPS "+Math.round(total/Math.max(.1,game.time));
+  if(game.time>=duration)finishPractice(game);
 }
 function finishPractice(game){
   if(game.practiceDone)return;
   game.practiceDone=true;game.state="over";TedQol.stop();
   const id=Ht.id;
+  const comparison=game.practice.comparison;
+  if(comparison){
+    const complete=game.time>=TEST_SECONDS;
+    if(complete)comparison.results.push({...measurePractice(game,we),title:comparison.titles[comparison.results.length]});
+    // Defer destroying the world until this simulation step has returned.
+    setTimeout(()=>{
+      if(W!==game)return;
+      if(!complete)return void os(id);
+      if(comparison.results.length===1){cl();void launchSkillRound(comparison);return}
+      TedQol.compareReport(comparison.results,comparison.count,()=>os(id),async()=>{
+        await os(id);
+        if(!ce||pc!==id||W)return;
+        A3(id);
+        document.querySelector('#charpanel [data-tab="talents"]')?.click();
+        TedQol.reviewSkills(skillSet(comparison.heroes[1]));
+      });
+    },0);
+    return;
+  }
   TedQol.practiceReport(game,we,()=>os(id));
 }
 function configureTrialFloor(game,attempt) {
@@ -7884,25 +7938,7 @@ function archiveBattle(game,win){
     recordRun(game,win,id=>we[id]?.name??({legend:"傳說專武",ascension:"三轉與寵物",otros:"其他"})[id]??id,stage);
   }catch(err){console.warn("戰報無法儲存",err)}
 }
-TedQol.init({
-  startRift,canEnterRift,refreshStyle:refreshAdventureStyle,
-  makeLegend:(base,hero)=>{
-    const def=Ae[base.itemId];
-    if(def?.slot!=="weapon"||!Ao(hero,def))throw Error("請先裝備適用的主手武器。");
-    const tier=En(base);
-    return {...Lh(base.itemId,def.cardSlots),tier,ilvl:fI(base),affixes:Sh(4,tier,base.itemId,hero.job)};
-  },
-  journalKey,portrait:id=>Tt(id,2),
-  bestiary:()=>({monsters:Xe,traits:jr,stages:We,scripts:pt,floors:FLOORS,gear:qi,cards:dg,
-    kills:wa().kills,translate:d,cardName:jt,itemName:kt}),
-  jobName:job=>_e(job).name, gearIcon:id=>Ee(id),
-  cardSlot:LE, scoreCard:Wl, talent:id=>Object.hasOwn(It,id)?It[id]:null,
-  statBudget:_r,
-  buildTalents:(hero,ranks)=>{
-    const chosen=chosenSpecializations(hero), advanced=activeAdvancedTalents(hero,chosen);
-    const entries=Object.entries(ranks).filter(([id])=>Object.hasOwn(It,id)&&(!It[id].advanced||advanced.has(It[id])));
-    return PE(entries,hero.job,hero.jobLevel,Mv({...hero,talents:ranks},chosen));
-  },
+const skillRules={
   talentContext:(hero)=>{
     const specLimit=specializationLimit(hero),jobLine=ao(hero.job);
     const selectionFor=(chosen)=>{const draft={...hero,spec:chosen[0],secondarySpec:chosen[1],talents:{}};return Mv(draft,chosen);};
@@ -7923,18 +7959,39 @@ TedQol.init({
       }
     };
   },
+};
+function checkedSkillChange(hero,set,remember=true){
+  const checked=checkSkills(hero,set,skillRules.talentContext(hero));
+  assignSkills(hero,checked,remember);
+  HI(hero);
+  if(!sameSkills(skillSet(hero),checked))throw Error("角色專精已變動，請重新確認配點。");
+}
+TedQol.init({
+  startRift,canEnterRift,refreshStyle:refreshAdventureStyle,
+  makeLegend:(base,hero)=>{
+    const def=Ae[base.itemId];
+    if(def?.slot!=="weapon"||!Ao(hero,def))throw Error("請先裝備適用的主手武器。");
+    const tier=En(base);
+    return {...Lh(base.itemId,def.cardSlots),tier,ilvl:fI(base),affixes:Sh(4,tier,base.itemId,hero.job)};
+  },
+  journalKey,portrait:id=>Tt(id,2),
+  bestiary:()=>({monsters:Xe,traits:jr,stages:We,scripts:pt,floors:FLOORS,gear:qi,cards:dg,
+    kills:wa().kills,translate:d,cardName:jt,itemName:kt}),
+  jobName:job=>_e(job).name, gearIcon:id=>Ee(id),
+  cardSlot:LE, scoreCard:Wl, talent:id=>Object.hasOwn(It,id)?It[id]:null,
+  statBudget:_r,
+  buildTalents:(hero,ranks)=>{
+    const chosen=chosenSpecializations(hero), advanced=activeAdvancedTalents(hero,chosen);
+    const entries=Object.entries(ranks).filter(([id])=>Object.hasOwn(It,id)&&(!It[id].advanced||advanced.has(It[id])));
+    return PE(entries,hero.job,hero.jobLevel,Mv({...hero,talents:ranks},chosen));
+  },
+  ...skillRules,
+  compareSkills:startSkillComparison,
   applySkillSwitch:(id,patch)=>{
     const chars=Tn(),hero=chars.find(c=>c.id===id);
     if(!hero)throw Error("找不到角色。");
-    const limit=specializationLimit(hero);
-    if(limit>=1&&validSpecialization(patch.spec))hero.spec=patch.spec;
-    else delete hero.spec;
-    if(limit===2&&validSpecialization(patch.secondarySpec)&&patch.secondarySpec!==hero.spec)hero.secondarySpec=patch.secondarySpec;
-    else delete hero.secondarySpec;
-    const chosen=chosenSpecializations(hero),adv=activeAdvancedTalents({...hero,talents:patch.talents??{}},chosen);
-    const entries=Object.entries(patch.talents??{}).filter(([tid])=>Object.hasOwn(It,tid)&&(!It[tid].advanced||adv.has(It[tid])));
-    hero.talents=PE(entries,hero.job,hero.jobLevel,Mv({...hero,talents:patch.talents??{}},chosen));
-    HI(hero);
+    if(W&&W.state!=="over")throw Error("戰鬥中不能切換技能組。");
+    checkedSkillChange(hero,patch);
     ds.setItem(xa(Cw),JSON.stringify(chars));
     window.dispatchEvent(new Event("ro-save-replaced"));
   },
@@ -7987,6 +8044,8 @@ TedQol.init({
   applyFullProfile:async(id,res)=>{
     const chars=Tn(),hero=chars.find(c=>c.id===id);
     if(!hero)throw Error("找不到角色");
+    if(W&&W.state!=="over")throw Error("戰鬥中不能切換角色配置。");
+    if(res.skills)checkedSkillChange(hero,res.skills);
     hero.equipped=res.equipped;
     if(res.pet)hero.pet=res.pet;else delete hero.pet;
     if(res.third)hero.third=res.third;

@@ -68,3 +68,31 @@
 .ted-full{width:100%;box-sizing:border-box;margin:4px 0 8px}
 .ted-cloud-ok{border-color:#2c8a50!important;background:#e4f7ec!important;color:#12512a!important}
 .ted-cloud-warn{border-color:#c86e18!important;background:#fff1d6!important;color:#7a3b04!important;font-weight:700}
+.ted-skill-bar .ted-ng-head,.kit-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ted-skill-bar .ted-ng-head{justify-content:space-between}
+.ted-skill-bar.kit-folded>:not(.ted-ng-head){display:none}
+.ted-skill-bar .kit-actions{padding-top:6px;border-top:1px solid #c8d8f2}
+.ted-skill-bar select,.ted-skill-opt{min-width:0;max-width:100%}
+.kit-code{width:100%;box-sizing:border-box;resize:vertical;padding:8px;font:14px/1.45 monospace;overflow-wrap:anywhere}
+.kit-note{font-size:13px;margin:6px 0;color:#405779}
+.kit-note.ted-error{color:#962637}
+.kit-preview[open]{display:flex;flex-direction:column;max-height:92dvh;padding:14px;overflow:hidden}
+.kit-preview>div:first-of-type{overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.kit-preview .ted-actions{margin-top:8px}
+.kit-preview summary{cursor:pointer;padding:6px 0;color:#2a5089;font-weight:600}
+.kit-preview ul{max-height:none;margin:0}
+.kit-compare{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kit-compare section{display:grid;align-content:start;padding:9px;border-radius:10px;background:#e9eef8;border:1px solid #bccbe3}
+.kit-compare section+section{border-color:#8faddd;background:#deebff}
+.kit-compare small{color:#426296;font-weight:700}
+.kit-compare span{font-size:13px;overflow-wrap:anywhere}
+.kit-actions select{color:#243755;background:white;border:1px solid #a1b4d2;border-radius:7px;padding:6px;font:inherit}
+.kit-score{display:grid;grid-template-columns:1fr auto;gap:4px;margin-top:8px}
+.kit-score progress{width:100%;height:13px;grid-column:1/-1;accent-color:#7183a0}
+.kit-score~.kit-score progress{accent-color:#2768c6}
+@media(max-height:500px){
+ .kit-preview[open]{max-height:96dvh;padding:9px 14px}
+ .kit-preview h1{font-size:16px;margin-bottom:5px}
+ .kit-compare section{padding:5px 9px}
+ .ted-skill-bar .ted-ng-head .ro-btn{min-height:26px}
+}

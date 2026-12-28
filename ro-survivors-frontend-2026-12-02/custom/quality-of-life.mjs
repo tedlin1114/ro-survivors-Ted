@@ -10,13 +10,14 @@ import { QUALITIES, equipmentPlan, saleCandidates, shouldFilterGear, makeBackup,
 import { openCardWorkshop, openStarUpgrade, openAffixReroll } from './progression.mjs';
 import { mountSetSummary, mountNgSelector, syncNgHudBadge, handleNgRunEnd } from './sets-ng.mjs';
 import { mountStatAllocator } from './stats-balance.mjs';
+import {showComparison} from './skill-kit.mjs';
 import { mountSkillRespec } from './skill-respec.mjs';
 import { initCloudSync } from './cloud-sync.mjs';
 import { initOnlineSocial } from './online-social.mjs';
 import { mountFloatingChat } from './floating-chat.mjs';
 
 import {showActivities,showRefine,reportPractice} from './winter-lab.mjs';
-let cloudState;
+let cloudState,previewSkills;
 let api, developer = null, onlineSocial = null;
 const prefsKey = 'ro-survivors-ted.qol.v1';
 let prefs = { mode:'auto', minimum: 0, compact: true };
@@ -297,7 +298,7 @@ export const TedQol = {
     mountButton(bar,'ted-growth','角色養成',()=>openGrowth(api,id,modal,sync,ready));
     mountSetSummary(api,id,modal);
     mountStatAllocator(api,id,modal,message,sync);
-    mountSkillRespec(api,id,modal,message,sync);
+    previewSkills=mountSkillRespec(api,id,modal,message,sync);
     mountButton($('cp-tab-cards'),'ted-card-workshop','卡片回收／合成',()=>{ready();openCardWorkshop(api,modal,message,sync);});
   },
   stages(){
@@ -315,6 +316,8 @@ export const TedQol = {
     mountButton($('shop-sell'),'ted-card-workshop-shop','卡片回收／合成',()=>{ready();openCardWorkshop(api,modal,message,refresh);});
   },
   activities(actions,enabled){showActivities(modal,api,actions,enabled)},
+  compareReport(rounds,count,leave,review){showComparison(modal,rounds,count,leave,review)},
+  reviewSkills(set){handle(()=>previewSkills?.(set,'試打後確認配點'))()},
   practiceReport(game,skills,leave){reportPractice(modal,game,skills,leave)},
   smith(id,refresh,smith){
     if(!api?.offline())return;

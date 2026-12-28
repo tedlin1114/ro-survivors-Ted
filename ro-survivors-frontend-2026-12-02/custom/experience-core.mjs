@@ -1,3 +1,4 @@
+import {skillSet,validSkillSet} from './skill-kit-core.mjs';
 import {mounts} from './companions-core.mjs';
 import {careers,palette} from './ascension-core.mjs';
 
@@ -85,6 +86,7 @@ export function captureProfile(hero,account,name,allowDash=true){
   }
   return {
     name:label,
+    ...(hero.job?{skills:skillSet(hero)}:{}),
     equipped,
     pet:hero.pet||null,
     mount:account?.stable?.active??null,
@@ -148,6 +150,7 @@ export function applyProfile(hero,account,pets,profile,resolveEquipped){
     mountChanged,
     third:nextThird,
     aura:nextAura,
+    skills:profile.skills,
     allowDash:profile.allowDash!==false,
     warnings
   };
@@ -165,6 +168,7 @@ export function validProfiles(profiles){
     if(p.mount!==null&&p.mount!==undefined&&!Object.hasOwn(mounts,p.mount))return false;
     if(p.third!==null&&p.third!==undefined&&(!Object.hasOwn(careers,p.third.from)||!['strike','ward'].includes(p.third.path)))return false;
     if(p.aura!==null&&p.aura!==undefined&&(!['none','wings','halo','both'].includes(p.aura.kind)||!palette.includes(p.aura.color)))return false;
+    if(p.skills!==undefined&&!validSkillSet(p.skills))return false;
     if(p.allowDash!==undefined&&typeof p.allowDash!=='boolean')return false;
   }
   return true;

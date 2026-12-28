@@ -34,6 +34,7 @@ for name in [
     'custom/sets-ng.mjs',
     'custom/stats-balance-core.mjs',
     'custom/stats-balance.mjs',
+    'custom/skill-kit-core.mjs', 'custom/skill-kit.mjs',
     'custom/skill-respec-core.mjs',
     'custom/skill-respec.mjs',
     'custom/cloud-config.mjs',

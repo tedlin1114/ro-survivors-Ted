@@ -1,3 +1,4 @@
+import {validSkillSet} from './skill-kit-core.mjs';
 import {petSkill,validStable,validExpedition,activePetBonds,activeMountBonds} from './companions-core.mjs';
 import {validWishlist,validProfiles} from './experience-core.mjs';
 // Third jobs extend existing Glast Heim professions without changing their equipment rules.
@@ -138,7 +139,7 @@ export function validProgress(account,chars){
   if(pets!==undefined&&(!pets||typeof pets!=='object'||Array.isArray(pets)||Object.values(pets).some(p=>!p||
     ![1,2,3].includes(p.rank)||(p.stars!==undefined&&(p.rank!==3||![0,1,2,3].includes(p.stars)))||!['hunt','heal'].includes(p.branch))))return false;
   if(account.inventory.some(i=>i?.rune!==undefined&&!validRune(i.rune)))return false;
-  return chars.every(c=>c && validProfiles(c.profiles) && (c.third===undefined||c.third&&Object.hasOwn(careers,c.third.from)&&['strike','ward'].includes(c.third.path))&&
+  return chars.every(c=>c && (c.previousSkills===undefined||validSkillSet(c.previousSkills)) && validProfiles(c.profiles) && (c.third===undefined||c.third&&Object.hasOwn(careers,c.third.from)&&['strike','ward'].includes(c.third.path))&&
     (c.aura===undefined||c.aura&&['none','wings','halo','both'].includes(c.aura.kind)&&palette.includes(c.aura.color)));
 }
 

@@ -3,6 +3,7 @@ import {
   MAX_PROFILES,captureProfile,saveProfile,deleteProfile,applyProfile,
   groupPlazaNpcs
 } from './experience-core.mjs';
+import {describeSkills} from './skill-kit-core.mjs';
 import {mounts} from './companions-core.mjs';
 import {careers} from './ascension-core.mjs';
 import {celebratePet} from './companions.mjs';
@@ -135,7 +136,7 @@ export function openProfiles(api,id,modal,ready,refresh,message){
   dialog.classList.add('ted-exp-dialog');
   actions.firstChild.textContent='關閉';
   const status=el('span');status.setAttribute('role','status');actions.prepend(status);
-  const intro=el('p','一鍵保存並切換「裝備、同行寵物、三轉分支、戰鬥外觀、廣場坐騎與位移技能開關」，每位角色最多 4 組配置。');
+  const intro=el('p','一鍵保存並切換「天賦專精、裝備、同行寵物、三轉分支、戰鬥外觀、廣場坐騎與位移技能開關」，每位角色最多 4 組配置。');
   const container=el('section',null,'exp-list');
   body.append(intro,container);
 
@@ -169,6 +170,8 @@ export function openProfiles(api,id,modal,ready,refresh,message){
       info.append(head);
 
       if(p){
+        const kit=p.skills&&describeSkills(p.skills,api.talentContext(hero));
+        info.append(el('small',kit?'技能組 · '+kit.title+' · '+kit.points+' 點':'舊配置 · 保留目前天賦','exp-muted'));
         const gearCount=Object.values(p.equipped??{}).filter(Boolean).length;
         const petText=p.pet?api.petName(p.pet):'無寵物';
         const mountText=p.mount&&mounts[p.mount]?mounts[p.mount].name:'步行';
@@ -184,6 +187,7 @@ export function openProfiles(api,id,modal,ready,refresh,message){
       if(p){
         btns.append(button('套用',async()=>{
           const curHero=api.character(id),curAcc=api.account(),curPets=api.pets();
+          if(JSON.stringify(curHero.profiles?.[i])!==JSON.stringify(p))throw Error('配置已變動，請重新開啟。');
           const res=applyProfile(curHero,curAcc,curPets,p,(ch,eq)=>resolveSet(ch,eq,api));
           await api.applyFullProfile(id,res);
           setBattleAutoChoice({},'allowDash',res.allowDash);

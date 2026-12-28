@@ -1,3 +1,5 @@
+import {skillSet} from './skill-kit-core.mjs';
+import {kitActions,skillPreview} from './skill-kit.mjs';
 // UI for One-Click Skill Build / Element Switcher mounted inside #cp-tab-talents.
 import {
   formatBranchOption,
@@ -37,8 +39,10 @@ export function mountSkillRespec(api, charId, modal, notify, refresh) {
   }
 
   const jobKey = `${char.id}:${char.job}:${char.advancedJob ?? ''}`;
-  if (bar.dataset.jobKey !== jobKey) {
+  if (bar.dataset.jobKey !== jobKey || bar.dataset.savedSpec !== [char.spec,char.secondarySpec].join('/')) {
+    const differentHero=bar.dataset.jobKey!==jobKey;
     bar.dataset.jobKey = jobKey;
+    bar.dataset.savedSpec=[char.spec,char.secondarySpec].join('/');
     const initPrimary = Number.isInteger(char.spec) && char.spec >= 0 && char.spec < mainBranches.length
       ? char.spec
       : 0;
@@ -46,8 +50,11 @@ export function mountSkillRespec(api, charId, modal, notify, refresh) {
     bar.dataset.secondary = Number.isInteger(char.secondarySpec) && char.secondarySpec !== initPrimary
       ? String(char.secondarySpec)
       : '';
-    bar.dataset.variant = 'a';
-    bar.dataset.syncBase = '1';
+    if(differentHero){
+      bar.dataset.variant='a';
+      bar.dataset.syncBase='1';
+      bar.classList.remove('kit-folded');
+    }
   }
 
   function state() {
@@ -81,75 +88,23 @@ export function mountSkillRespec(api, charId, modal, notify, refresh) {
     const heading = summary.secondaryName
       ? `一鍵切換技能組 · ${summary.primaryName} ＋ ${summary.secondaryName}`
       : `一鍵切換技能組 · ${summary.primaryName}`;
-    const { dialog, body, actions } = modal(heading);
+    const info=summary.totalSpent+' / '+summary.totalBudget+' 點'+
+      (summary.baseBranchName?' · 一轉同步 '+summary.baseBranchName:'')+' · 路線 '+cur.pathVariant.toUpperCase();
+    preview(skillSet({...plan,job:latest.job}),heading,info,primaryBranch);
+  }
 
-    body.append(
-      el('p', '免費重新分配天賦點數並切換流派專精（單機模式不消耗卡普拉點數），隨時可再切回原流派。', 'ted-muted'),
-      el(
-        'p',
-        `點數分配：${summary.totalSpent} / ${summary.totalBudget} 點` +
-          (summary.baseBranchName ? `（一轉同步：${summary.baseBranchName}）` : ''),
-        'ted-row-meta'
-      )
-    );
-
-    const skillBox = el('div', null, 'ted-skill-diff');
-    skillBox.append(
-      el('div', `目前主動技能：${summary.beforeSkills.length ? summary.beforeSkills.join('、') : '尚未學習'}`),
-      el('div', `切換後技能：${summary.afterSkills.length ? summary.afterSkills.join('、') : '依現有 Job 等級配點'}`)
-    );
-    body.append(skillBox);
-
-    if (summary.allocatedList.length) {
-      const list = el('ul');
-      for (const item of summary.allocatedList) {
-        const tag = item.learn ? '【主動技能】' : item.advanced ? '【進階專精】' : '';
-        list.append(el('li', `${tag}${item.name} Lv.${item.rank}/${item.maxRank}`));
-      }
-      body.append(list);
-    } else {
-      body.append(el('p', '目前可用天賦點數為 0，只會切換流派專精設定。', 'ted-muted'));
-    }
-
-    const signature = JSON.stringify({
-      job: latest.job,
-      jobLevel: latest.jobLevel,
-      spec: latest.spec ?? null,
-      secondarySpec: latest.secondarySpec ?? null,
-      talents: latest.talents,
-    });
-
-    actions.append(
-      btn('確認切換技能組', () => {
-        try {
-          const check = api.character(charId);
-          const nowSig = JSON.stringify({
-            job: check.job,
-            jobLevel: check.jobLevel,
-            spec: check.spec ?? null,
-            secondarySpec: check.secondarySpec ?? null,
-            talents: check.talents,
-          });
-          if (nowSig !== signature) throw new Error('角色天賦已變更，請關閉後重新預覽。');
-          api.applySkillSwitch(charId, {
-            spec: plan.spec,
-            secondarySpec: plan.secondarySpec,
-            talents: plan.talents,
-          });
-          bar.dataset.primary = String(primaryBranch);
-          bar.dataset.secondary = secondaryBranch != null ? String(secondaryBranch) : '';
-          dialog.close();
-          refresh();
-          setTimeout(() => {
-            const tab = document.querySelector(`#cp-trees .tree-tab[data-b="${primaryBranch}"]`);
-            tab?.click();
-          }, 0);
-          notify(`已一鍵切換至「${summary.primaryName}」技能組`);
-        } catch (error) {
-          notify(error.message, true);
-        }
-      }, 'ro-btn primary small')
-    );
+  function preview(set,title,details,branch){
+    if(!set)return;
+    const current=api.character(charId);
+    skillPreview({api,hero:current,modal,set,title,details,saveLabel:'確認切換技能組',
+      afterSave:(kit,desc)=>{
+        const idx=kit.spec??branch??0;
+        bar.dataset.primary=String(idx);
+        bar.dataset.secondary=String(kit.secondarySpec??'');
+        refresh();
+        setTimeout(()=>document.querySelector('#cp-trees .tree-tab[data-b="'+idx+'"]')?.click(),0);
+        notify('已切換技能組 · '+desc.title);
+      }});
   }
 
   function render() {
@@ -175,7 +130,7 @@ export function mountSkillRespec(api, charId, modal, notify, refresh) {
         bar.dataset.primary = String(idx);
         if (bar.dataset.secondary === String(idx)) bar.dataset.secondary = '';
         render();
-        openPreview(idx);
+        try{openPreview(idx)}catch(e){notify(e.message,true)}
       }, 'ro-btn small' + (isCurrent ? ' primary' : ''));
       pill.dataset.skillBranch = String(idx);
       quickRow.append(pill);
@@ -232,14 +187,26 @@ export function mountSkillRespec(api, charId, modal, notify, refresh) {
       controls.append(syncLabel);
     }
 
-    const applyBtn = btn('一鍵套用目前選項', () => openPreview(), 'ro-btn primary small');
+    const applyBtn = btn('一鍵套用目前選項', () => {try{openPreview()}catch(e){notify(e.message,true)}}, 'ro-btn primary small');
     applyBtn.id = 'ted-skill-apply';
     controls.append(applyBtn);
 
     head.append(titleWrap);
-    const tip = el('div', '點擊上方任一流派即可免費預覽並一鍵重配天賦與專精（例如從火系改練雷系或冰系體驗差異）。', 'ted-ng-info');
-    bar.append(head, quickRow, controls, tip);
+    const tools=kitActions(latest,modal,preview,notify);
+    const collapse=btn('收合',()=>{
+      bar.classList.toggle('kit-folded');
+      updateFold();
+    });
+    function updateFold(){
+      const open=!bar.classList.contains('kit-folded');
+      collapse.textContent=open?'收合':'展開';
+      collapse.setAttribute('aria-expanded',String(open));
+    }
+    updateFold();
+    head.append(collapse);
+    bar.append(head, quickRow, controls, tools);
   }
 
   render();
+  return preview;
 }
