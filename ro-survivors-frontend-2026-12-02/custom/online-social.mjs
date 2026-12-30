@@ -196,6 +196,18 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
     return `${ref}${base}${stars}（${q}）`;
   }
 
+  async function trial(){
+    const hero=api.character(api.currentCharId());
+    if(!hero||api.game()||!api.offline())return notify('請先回到單人廣場。',true);
+    try{
+      const {openBossTrial}=await import('./boss-trial.mjs');
+      if(api.currentCharId()!==hero.id||api.game())return;
+      const sessionId=()=>getSession()?.userId,userId=sessionId();
+      const client=userId&&getConfig().configured&&!hero.dev?getClient():null;
+      openBossTrial({api,modal,hero,client,userId,sessionId,notify:notifyPlazaRewardChange});
+    }catch{notify('無法開啟限時討伐，請重新整理後再試。',true)}
+  }
+
   function openSocialHub(initialTab = 'friends') {
     const session = getSession();
     const cfg = getConfig();
@@ -1030,7 +1042,7 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
       );
       fightBtn.disabled = remain <= 0 || !curChar;
       bossCard.append(el('div', null, 'ted-actions'));
-      bossCard.lastChild.append(fightBtn);
+      bossCard.lastChild.append(btn('限時世界王',()=>{dialog.close();void trial()}),fightBtn);
       stage.append(bossCard);
       void expeditionBoard(stage, false);
 
@@ -1290,7 +1302,7 @@ export function initOnlineSocial(api, modal, notify, cloudSync) {
   void syncProfileAndBadges();
 
   return {
-    open: openSocialHub,
+    open: openSocialHub,trial,
     refresh: syncProfileAndBadges,
     guildLevel: () => cachedGuildLevel,
   };

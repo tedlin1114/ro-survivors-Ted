@@ -1,5 +1,5 @@
 import {validSkillSet} from './skill-kit-core.mjs';
-import {petSkill,validStable,validExpedition,activePetBonds,activeMountBonds} from './companions-core.mjs';
+import {petSkill,validPetForm,validStable,validExpedition,activePetBonds,activeMountBonds} from './companions-core.mjs';
 import {validWishlist,validProfiles} from './experience-core.mjs';
 // Third jobs extend existing Glast Heim professions without changing their equipment rules.
 export const careers = {
@@ -137,7 +137,7 @@ export function validProgress(account,chars){
   if(!validWishlist(account.wishlist))return false;
   const pets=account.companions;
   if(pets!==undefined&&(!pets||typeof pets!=='object'||Array.isArray(pets)||Object.values(pets).some(p=>!p||
-    ![1,2,3].includes(p.rank)||(p.stars!==undefined&&(p.rank!==3||![0,1,2,3].includes(p.stars)))||!['hunt','heal'].includes(p.branch))))return false;
+    !validPetForm(p)||![1,2,3].includes(p.rank)||(p.stars!==undefined&&(p.rank!==3||![0,1,2,3].includes(p.stars)))||!['hunt','heal'].includes(p.branch))))return false;
   if(account.inventory.some(i=>i?.rune!==undefined&&!validRune(i.rune)))return false;
   return chars.every(c=>c && (c.previousSkills===undefined||validSkillSet(c.previousSkills)) && validProfiles(c.profiles) && (c.third===undefined||c.third&&Object.hasOwn(careers,c.third.from)&&['strike','ward'].includes(c.third.path))&&
     (c.aura===undefined||c.aura&&['none','wings','halo','both'].includes(c.aura.kind)&&palette.includes(c.aura.color)));
@@ -169,6 +169,21 @@ export function tickGrowth(game){
       const used=hit(strike,targets,power,radius);
       state.jobAt=now+(used?12:1);
       if(used){game.onAscensionFx?.('strike');game.events.onLoot?.(name+' · '+strike);}
+    }
+  }
+  if(!game.seedChallenge&&!game.replayMoves){
+    for(const move of state.assists??[]){
+      if(now<move.next)continue;
+      const {name,cd,count,power}=move;
+      if(count){
+        if(!hit(name,count,power,440)){move.next=now+1;continue}
+      }else{
+        if(game.hp>=game.stats.maxHp)continue;
+        game.healPlayer(Math.round(game.stats.maxHp*power/100));
+      }
+      move.next=now+cd;
+      game.onAscensionFx?.(count?'strike':'ward');
+      game.events.onLoot?.('援護 · '+name);
     }
   }
   if(state.pet?.rank===3&&now>=state.petAt){

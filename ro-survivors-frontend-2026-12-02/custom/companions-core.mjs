@@ -338,6 +338,11 @@ export function validStable(s){
   if(!Array.isArray(s.owned)||s.owned.length>Object.keys(mounts).length||
     new Set(s.owned).size!==s.owned.length||!s.owned.every(id=>typeof id==='string'&&Object.hasOwn(mounts,id))||
     !(s.active===null||s.owned.includes(s.active)))return false;
+  if(s.claimedGoals!==undefined){
+    const goals=s.claimedGoals;
+    if(!Array.isArray(goals)||new Set(goals).size!==goals.length||
+      !goals.every(n=>n<=s.owned.length&&stableGoals.some(g=>g.count===n)))return false;
+  }
   if(s.growth!==undefined){
     if(!s.growth||typeof s.growth!=='object'||Array.isArray(s.growth))return false;
     for(const [id,g] of Object.entries(s.growth)){
@@ -468,4 +473,63 @@ export function activePetBonds(pets){
     }
   }
   return {unlocked,stats};
+}
+
+// Companion assists use their own cooldowns, independent of career and rank-three skills.
+const mountMoves={
+  cloud:['甘露',18,0,2.5],moon:['月華',14,0,2],frost:['霜牙',16,2,1.7],
+  desert_wolf:['沙刃',15,3,1.2],matyr:['冥火',14,1,2.8],nine_tail:['狐火',18,5,1.15],
+  angeling:['天使祝禱',20,0,3.5],deviling:['闇星',17,4,1.35],sky_drake:['蒼雷',18,3,1.85],
+  golden_bug:['金甲回春',16,0,2.75],nightmare:['魘襲',18,1,4],jade_dragon:['龍息',20,6,1.25],
+  eddga:['虎嘯',19,2,2.5]
+};
+export function mountAssist(account,id=account?.stable?.active){
+  if(!Object.hasOwn(mountMoves,id)||!account?.stable?.owned?.includes(id))return null;
+  const [name,cd,count,base]=mountMoves[id];
+  const {tier}=mountGrowth(account,id);
+  return assist(name,cd,count,base,1+tier*.1);
+}
+function assist(name,cd,count,base,mult){
+  const power=+(base*mult).toFixed(2);
+  return {name,cd,count,power,text:'每 '+cd+' 秒'+(count?'攻擊最多 '+count+' 個目標，威力 ×'+power:'回復 '+power+'% 生命')};
+}
+export function petAssist(id,pet){
+  if(!id||pet?.rank!==3||!(pet.stars>=1))return null;
+  const skill=petSkill(id,pet.branch);
+  const heal=pet.branch==='heal';
+  return assist(skill.name+'・星援',20,heal?0:skill.count,heal?2:skill.power,pet.evolved?1.25:1);
+}
+export const petForms={normal:'原貌',halo:'曙光星冠',wings:'極光羽翼'};
+export function evolvePet(account,pets,id){
+  const p=account.companions?.[id];
+  if(!pets?.[id]||!(pets[id].intimacy>=500)||p?.rank!==3||!(p.stars>=1))
+    throw Error('需培養三階、至少一星，親密度達 500。');
+  if(p.evolved)throw Error('這隻寵物已經星輝進化。');
+  p.evolved=true;p.form='halo';
+}
+export function setPetForm(account,id,form){
+  const p=account.companions?.[id];
+  if(!p?.evolved||!Object.hasOwn(petForms,form))throw Error('尚未解鎖此造型。');
+  p.form=form;
+}
+export function validPetForm(p){
+  return p.evolved===undefined?p.form===undefined:
+    p.evolved===true&&p.rank===3&&p.stars>=1&&typeof p.form==='string'&&Object.hasOwn(petForms,p.form);
+}
+export const stableGoals=[
+  {count:1,name:'初次同行',shards:5,dust:10},
+  {count:3,name:'馴獸新星',shards:10,dust:25},
+  {count:6,name:'巡遊四方',shards:20,dust:45},
+  {count:10,name:'幻獸使者',shards:40,dust:80},
+  {count:13,name:'萬騎之主',shards:60,dust:150}
+];
+export function claimStableGoal(account,count){
+  const s=account.stable,goal=stableGoals.find(g=>g.count===count);
+  if(!goal||!s||!validStable(s)||s.owned.length<count)throw Error('尚未達成收藏條件。');
+  if(s.claimedGoals?.includes(count))throw Error('這個收藏獎勵已領過。');
+  const gacha=s.gacha??={pity:0,shards:0,pulls:0};
+  gacha.shards+=goal.shards;
+  account.cardDust=(account.cardDust??0)+goal.dust;
+  (s.claimedGoals??=[]).push(count);
+  return goal;
 }

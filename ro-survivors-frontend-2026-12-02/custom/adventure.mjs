@@ -201,6 +201,7 @@ export function installActivityGuide(plaza,dialog,actions,sheet='npc_jester'){
     dialog(name,'<p class="guide-greeting">歡迎來到普隆德拉！想參加哪個活動？</p><p>每日、每週任務與免費通行證，都能在冒險手冊裡查看。</p>',[
       {label:'離開'},
       {label:'每日種子',run:actions.seed},
+      ...(actions.bossTrial?[{label:'限時世界王',run:actions.bossTrial}]:[]),
       {label:'節慶扭蛋',run:actions.festival},
       ...(actions.mountGacha?[{label:'坐騎扭蛋',run:actions.mountGacha}]:[]),
       {label:'星隙地城',run:actions.rift},

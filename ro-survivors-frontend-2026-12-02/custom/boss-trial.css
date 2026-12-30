@@ -1,0 +1,42 @@
+.boss-trial[open]{display:flex;flex-direction:column;max-height:95dvh;padding:14px;overflow:hidden}
+.boss-trial>div:first-of-type{overflow:auto;overscroll-behavior:contain;min-height:0}
+.boss-trial .ted-actions{margin-top:8px;gap:6px}
+.boss-trial p{margin:7px 0}
+.boss-trial h1{margin:0 0 6px}
+.boss-note:not(:empty){padding:7px 10px;background:#ffefc6;color:#684512;font-weight:bold;border-radius:8px;margin-bottom:6px}
+.boss-scene{background:linear-gradient(#1d264866,#111632cc),url(../assets/stages/glast_heim.jpg) center 48% / cover;border-radius:10px;display:grid;justify-items:center;align-content:end;height:clamp(100px,22dvh,180px);padding:6px;overflow:hidden;color:#fff;text-shadow:0 1px 2px #19233d}
+.boss-scene img{width:100%;height:clamp(76px,18dvh,152px);object-fit:contain;filter:drop-shadow(0 4px 5px #03071c99);image-rendering:pixelated}
+.boss-trial output{display:block;color:#254880;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;margin:8px 0 3px}
+.boss-trial progress{width:100%;height:12px;display:block;accent-color:#d57324}
+.boss-ranking{border:1px solid #b8c9e2;border-radius:9px;background:#fff;padding:8px 10px;margin-top:8px}
+.boss-ranking>div{display:flex;justify-content:space-between;padding:4px 0;gap:12px;border-top:1px solid #dde6f5}
+.boss-ranking span{overflow-wrap:anywhere}
+.boss-ranking>div:first-of-type{color:#975609}
+.boss-lanes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+.boss-lane{font:inherit;display:grid;grid-template-rows:auto auto 1fr;justify-items:center;align-items:center;padding:5px 0 2px;border-radius:10px;color:#31568b;background:#e2f0ff;border:2px solid #92b6e1;min-height:clamp(100px,23dvh,160px);touch-action:manipulation;cursor:pointer}
+.boss-lane[data-zone=red]{color:#992434;background:repeating-linear-gradient(135deg,#fee5e6 0 10px,#ffdada 10px 20px);border-color:#db7580}
+.boss-lane[data-zone=gold]{color:#744006;border-color:#d8942a;background:radial-gradient(#fffbea,#ffdc80)}
+.boss-lane[aria-pressed=true]{box-shadow:inset 0 0 0 3px #fff,0 0 0 2px #325684}
+.boss-lane img{height:clamp(42px,9dvh,72px);max-width:90%;object-fit:contain;image-rendering:pixelated}
+@media(max-height:510px) and (min-width:600px){
+ .boss-trial[open]{width:min(740px,96vw);padding:8px 14px}
+ .boss-trial h1{font-size:16px;margin-bottom:4px}
+ .boss-trial .boss-scene{float:left;width:31%;margin-right:12px;height:134px}
+ .boss-scene img{height:106px}
+ .boss-ranking{clear:both}
+ .boss-trial output{margin-top:0}
+ .boss-trial progress{width:64%}
+ .boss-trial .ted-actions{margin-top:4px}
+}
+.boss-scene{position:relative}
+.boss-scene img{height:clamp(70px,16dvh,144px)}
+.boss-impact:not(:empty){position:absolute;top:5px;left:5px;padding:2px 7px;border-radius:6px;background:#192c47ec;color:#ffe9a0;font-weight:700}
+.boss-impact[data-hit=true]{color:#ffd0d0;background:#731b2def}
+@media(max-height:510px) and (min-width:600px){
+ .boss-scene img{height:100px}
+ .boss-impact{font-size:12px}
+}
+@media(max-width:410px){
+ .boss-trial[open]{padding:10px}
+ .boss-trial .ted-actions button{padding:4px 6px}
+}

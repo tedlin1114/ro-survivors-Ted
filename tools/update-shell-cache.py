@@ -45,7 +45,7 @@ for name in [
     'custom/advanced-trials.mjs',
     'custom/festival-mail-core.mjs',
     'custom/festival-mail.mjs',
-    'custom/online-core.mjs',
+    'custom/online-core.mjs', 'custom/boss-trial.mjs', 'custom/boss-trial.css',
     'custom/online-social.mjs', 'custom/party.mjs', 'custom/campaign.mjs',
     'custom/landscape.mjs', 'custom/battle-art.mjs',
     'custom/hd-graphics.mjs', 'custom/scene-graphics.mjs',

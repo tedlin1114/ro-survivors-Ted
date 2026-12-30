@@ -78,3 +78,7 @@
 .mount-race-hud .race-clock{font-variant-numeric:tabular-nums;font-weight:800;color:#ffe28a;min-width:44px;text-align:center}
 .mount-race-hud .ro-btn{min-height:28px;font-size:12px;padding:2px 8px}
 .mount-race-marker{position:fixed;left:0;top:0;pointer-events:none;z-index:10;padding:4px 10px;border-radius:999px;background:linear-gradient(180deg,#ffe48a,#e29b25);color:#3a1d00;font-weight:800;font-size:13px;border:2px solid #fff7d4;box-shadow:0 0 14px rgba(255,210,80,.85);white-space:nowrap}
+.pet-atlas .assist-label{color:#235f78;font-weight:600}
+.pet-atlas article>small{display:block;margin:6px 0}
+.pet-atlas .gacha-banner button+button,.pet-atlas article>button+button{margin-left:4px}
+.pet-atlas .gacha-banner button{white-space:normal;height:auto}

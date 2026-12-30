@@ -275,6 +275,7 @@ export const TedQol = {
     installTouchLayout();
     if (isLocalDeveloper(location.hostname)) import('./dev-autoplay.mjs').then(m=>{developer=m.createAutoplay(api,controls,message);}).catch(e=>message('本機掛機工具載入失敗：'+e.message,true));
   },
+  bossTrial(){handle(()=>{ready();onlineSocial?.trial()})()},
   companions(id,tab=0){handle(()=>showCompanions(api,id,modal,ready,tab))()},
   wishlist(){handle(()=>openWishlist(api,modal,ready,message))()},
   profiles(id,refresh){handle(()=>openProfiles(api,id,modal,ready,refresh,message))()},

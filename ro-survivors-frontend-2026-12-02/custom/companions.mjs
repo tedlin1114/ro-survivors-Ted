@@ -4,7 +4,8 @@ import {
   RACE_CHECKPOINTS,RACE_REWARDS,raceDayKey,settleMountRace,
   GACHA_COSTS,GACHA_PITY,SHARD_DUST_COST,SHARD_DUST_GAIN,pullMountGacha,exchangeMountShard,
   MAX_EXPEDITIONS,expeditionRoutes,expeditionBonus,startExpedition,claimExpedition,cancelExpedition,
-  petBonds,activePetBonds,petSkill,sourceOf,starCosts,raiseStar
+  petBonds,activePetBonds,petSkill,sourceOf,starCosts,raiseStar,
+  mountAssist,petAssist,petForms,evolvePet,setPetForm,stableGoals,claimStableGoal
 } from './companions-core.mjs';
 import {statNames} from './ascension-core.mjs';
 import {getHdSpriteScale,upscaleSpriteSheetData} from './hd-graphics.mjs';
@@ -81,7 +82,9 @@ export function showCompanions(api,id,modal,ready,initial=0){
       dialog.close();
       api.startMountRace?.(id);
     },!api.canRide(id)||!s.active);
-    raceBanner.append(raceBtn);
+    const pending=stableGoals.filter(g=>s.owned.length>=g.count&&!s.claimedGoals?.includes(g.count)).length;
+    raceBanner.append(raceBtn,button('收藏成就'+(pending?' · '+pending+' 可領':''),()=>page(5)));
+    raceBanner.append(el('small','騎乘後自動援護單人戰鬥，靈輝與覺醒各提升 10% 效果。滿血時保留治療。'));
     panel.append(raceBanner);
 
     for(const [key,m] of Object.entries(mounts)){
@@ -94,6 +97,8 @@ export function showCompanions(api,id,modal,ready,initial=0){
       if(owned)title.append(el('span',`${g.tierName}${g.tier===2?' ✦':g.tier===1?' ★':''}`,`tier-tag t-${g.tier}`));
       desc.append(title);
       if(owned){
+        const move=mountAssist(account,key);
+        desc.append(el('small',move.name+' · '+move.text,'assist-label'));
         const spd=Math.round((g.speed-1)*100);
         desc.append(el('small',`Lv.${g.level} / 10　·　親密度 ${g.bond} / 1000　·　廣場移速 +${spd}%`));
         const hint=g.tier===0?'Lv.5 或親密 500 解鎖「靈輝」階段':g.tier===1?'Lv.10 且親密 900 解鎖「覺醒」階段':'已達最高「覺醒」階段！';
@@ -369,6 +374,19 @@ export function showCompanions(api,id,modal,ready,initial=0){
     const account=api.account(),pets=api.pets();
     const mRes=activeMountBonds(account),pRes=activePetBonds(pets);
     const ownedMounts=new Set(account.stable?.owned??[]);
+    panel.append(el('h2','坐騎收藏成就 · '+ownedMounts.size+' / '+Object.keys(mounts).length));
+    for(const g of stableGoals){
+      const claimed=account.stable?.claimedGoals?.includes(g.count),locked=ownedMounts.size<g.count;
+      const card=el('div',null,'stable-row'),info=el('div');
+      info.append(el('b',g.name+' · '+g.count+' 隻'),el('small','坐騎碎片 ×'+g.shards+'　卡塵 ×'+g.dust));
+      card.append(info,button(claimed?'已領取':locked?'未達成':'領取',()=>{
+        const acc=api.account();
+        claimStableGoal(acc,g.count);api.saveAccount(acc);page(5);
+        status.textContent=g.name+' · 碎片 +'+g.shards+'、卡塵 +'+g.dust;
+        celebratePet(dialog);
+      },claimed||locked));
+      panel.append(card);
+    }
 
     panel.append(el('h2',`坐騎收藏羈絆（已啟用 ${mRes.unlocked.length} / ${mountBonds.length}）`));
     const mSummary=Object.entries(mRes.stats).map(([k,v])=>formatStat(k,v));
@@ -435,6 +453,30 @@ export function showCompanions(api,id,modal,ready,initial=0){
       const evolution=rows.find(other=>other.from===p.id);
       if(evolution)detail.append(el('p','可進化為 '+evolution.name+' · '+evolution.source));
       detail.append(el('p','培養 '+(pet?.rank??0)+' / 3　'+'★'.repeat(stars)+'☆'.repeat(3-stars)+'　'+(pet?.rank===3?'':'三階解鎖 · ')+skill.name+' · '+skill.text));
+      const assist=petAssist(selected,pet);
+      if(assist)detail.append(el('p',assist.name+' · '+assist.text,'assist-label'));
+      if(current){
+        const update=fn=>{
+          const a=api.account();
+          fn(a);api.saveAccount(a);
+          api.refreshPetForm(id);
+          show(p);
+        };
+        if(pet?.evolved){
+          const choices=el('div',null,'bond-pets');
+          detail.append(el('b','星輝進化 · 星援效果 +25%'),choices);
+          for(const [form,name] of Object.entries(petForms)){
+            const opt=button(name,()=>update(a=>setPetForm(a,p.id,form)));
+            opt.setAttribute('aria-pressed',String(pet.form===form));choices.append(opt);
+          }
+        }else{
+          detail.append(el('small','三階一星解鎖星援。親密度達 500 可免費進化，保留原寵物並解鎖兩款造型。'));
+          detail.append(button('星輝進化',()=>{
+            update(a=>evolvePet(a,api.pets(),p.id));
+            status.textContent=p.name+' 已進化，同行時顯示造型。';celebratePet(dialog);
+          },!assist||!(current.intimacy>=500)));
+        }
+      }
       const cost=starCosts[stars];
       if(current&&pet?.rank===3&&cost)detail.append(button('升星 · '+cost+' 卡塵',()=>{
         if(!confirm('消耗 '+cost+' 卡塵為'+p.name+'升星？'))return;
@@ -884,4 +926,57 @@ export function celebratePet(parent=Array.from(document.querySelectorAll('dialog
   }
   parent.append(burst);
   setTimeout(()=>burst.remove(),1100);
+}
+
+// The 3D billboard renderer draws textured sprites, not vector graphics.
+const petArt=new Map();
+function formSprite(form,Sprite){
+  if(petArt.has(form))return new Sprite(petArt.get(form));
+  const c=document.createElement('canvas');
+  c.width=160;c.height=88;
+  const ctx=c.getContext('2d');
+  ctx.scale(2,2);ctx.translate(40,22);ctx.lineJoin='round';
+  function path(points,fill,stroke){
+    ctx.beginPath();
+    for(const [x,y] of points)ctx.lineTo(x,y);
+    ctx.closePath();ctx.fillStyle=fill;ctx.fill();
+    ctx.lineWidth=1.3;ctx.strokeStyle=stroke;ctx.stroke();
+  }
+  function star(x,y,r){
+    ctx.save();ctx.translate(x,y);
+    path([[0,-r],[2,-2],[r,0],[2,2],[0,r],[-2,2],[-r,0],[-2,-2]],'#fff9ad','#b16c13');
+    ctx.fillStyle='#fff';ctx.fillRect(-1,-2,2,4);ctx.restore();
+  }
+  if(form==='wings'){
+    for(const side of [-1,1]){
+      ctx.save();ctx.scale(side,1);
+      for(let i=0;i<3;i++){
+        const x=36-i*4,y=-17+i*10;
+        path([[6,6],[x-12,y+6],[x,y],[x-3,y+10],[x-9,y+15],[12,12]],['#99ecff','#c2caff','#f4d6ff'][i],'#5945ad');
+        path([[13,7],[x-2,y+3],[x-8,y+9]],'#fff','#ddfaff');
+      }
+      star(26,-7,5);ctx.restore();
+    }
+  }else{
+    ctx.beginPath();ctx.ellipse(0,5,18,4,0,0,Math.PI*2);
+    ctx.strokeStyle='#b57012';ctx.lineWidth=4;ctx.stroke();
+    ctx.strokeStyle='#ffef85';ctx.lineWidth=2;ctx.stroke();
+    path([[-13,4],[-16,-9],[-7,-4],[0,-13],[7,-4],[16,-9],[13,4]],'#ffcc4c','#9d5413');
+    star(0,-5,7);star(20,0,4);star(-20,0,4);
+  }
+  const sprite=Sprite.from(c,true);
+  petArt.set(form,sprite.texture);
+  return sprite;
+}
+export function dressPet(actor,pet,Sprite){
+  if(!actor)return;
+  actor.starArt?.destroy();actor.starArt=null;
+  if(!pet?.evolved||pet.form==='normal')return;
+  const wings=pet.form==='wings',art=formSprite(pet.form,Sprite);
+  const h=Math.max(18,Math.min(86,actor.sprite.height||32));
+  art.anchor.set(.5,.5);
+  art.scale.set(wings?Math.min(.85,Math.max(.5,actor.sprite.width/100)):.47);
+  art.y=wings?-h*.55:-h-2;
+  actor.view.addChildAt(art,wings?1:actor.view.children.length);
+  actor.starArt=art;
 }
