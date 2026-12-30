@@ -90,15 +90,15 @@ export function mountSkillRespec(api, charId, modal, notify, refresh) {
       : `一鍵切換技能組 · ${summary.primaryName}`;
     const info=summary.totalSpent+' / '+summary.totalBudget+' 點'+
       (summary.baseBranchName?' · 一轉同步 '+summary.baseBranchName:'')+' · 路線 '+cur.pathVariant.toUpperCase();
-    preview(skillSet({...plan,job:latest.job}),heading,info,primaryBranch);
+    preview(skillSet({...plan,job:latest.job}),heading,info);
   }
 
-  function preview(set,title,details,branch){
+  function preview(set,title,details,options){
     if(!set)return;
     const current=api.character(charId);
-    skillPreview({api,hero:current,modal,set,title,details,saveLabel:'確認切換技能組',
+    skillPreview({api,hero:current,modal,set,title,details,options,saveLabel:'確認切換技能組',
       afterSave:(kit,desc)=>{
-        const idx=kit.spec??branch??0;
+        const idx=kit.spec??bar.dataset.primary??0;
         bar.dataset.primary=String(idx);
         bar.dataset.secondary=String(kit.secondarySpec??'');
         refresh();

@@ -95,3 +95,61 @@ export function measurePractice(game,skills) {
   const total=rows.reduce((sum,r)=>sum+r.damage,0);
   return {rows,total,dps:Math.round(total/seconds),seconds};
 }
+
+export const TRIAL_LENGTHS=[15,TEST_SECONDS,60];
+export const BOOK_LIMIT=12;
+export function trialOptions(count,seconds){
+  return {count:count===6?6:1,seconds:TRIAL_LENGTHS.includes(seconds)?seconds:TEST_SECONDS};
+}
+
+// Local notes stay outside the character and cloud backup formats.
+export function skillBook(hero,kind,storage){
+  if(!['favorites','reports'].includes(kind))throw Error('未知的技能紀錄。');
+  const key='ted.skill-book.v1.'+JSON.stringify([hero.id,hero.job,kind]);
+  const validSet=set=>validSkillSet(set)&&set.job===hero.job;
+  const validNumber=n=>Number.isFinite(n)&&n>=0;
+  const validRound=r=>r&&typeof r.title==='string'&&validNumber(r.total)&&validNumber(r.dps)
+    &&Array.isArray(r.rows)&&r.rows.every(row=>row&&typeof row.name==='string'&&validNumber(row.damage));
+  function valid(entry){
+    if(!entry)return false;
+    if(kind==='favorites')return typeof entry.name==='string'&&entry.name.trim()&&entry.name.length<=24&&validSet(entry.set);
+    return validNumber(entry.at)&&[1,6].includes(entry.count)&&TRIAL_LENGTHS.includes(entry.seconds)
+      &&Array.isArray(entry.sets)&&entry.sets.length===2&&entry.sets.every(validSet)
+      &&Array.isArray(entry.rounds)&&entry.rounds.length===2&&entry.rounds.every(r=>validRound(r)&&r.seconds>=entry.seconds);
+  }
+  function read(){
+    const raw=(storage??localStorage).getItem(key);
+    if(!raw)return [];
+    let data;
+    try{data=JSON.parse(raw)}catch{return []}
+    return Array.isArray(data)?data.filter(valid).slice(0,BOOK_LIMIT):[];
+  }
+  function write(items){
+    if(!items.every(valid))throw Error('技能紀錄格式錯誤。');
+    (storage??localStorage).setItem(key,JSON.stringify(items.slice(0,BOOK_LIMIT)));
+  }
+  return {read,write};
+}
+
+export function saveFavorite(items,name,set,previous=null){
+  name=name.trim();
+  if(!name||name.length>24)throw Error('請輸入 1–24 字的收藏名稱。');
+  if(items.some(item=>item.name===name&&item.name!==previous))throw Error('此名稱已使用，請換一個名稱。');
+  if(previous===null&&items.length>=BOOK_LIMIT)throw Error('收藏已滿，請先移除一組。');
+  return [{name,set:skillSet(set)},...items.filter(item=>item.name!==previous)];
+}
+
+// Group matching labels, including damage sources present in only one build.
+export function damageComparison(rounds){
+  const byName=new Map();
+  rounds.forEach((round,i)=>{
+    for(const {name,damage} of round.rows){
+      if(!byName.has(name))byName.set(name,[0,0]);
+      byName.get(name)[i]+=damage;
+    }
+  });
+  return Array.from(byName,([name,damage])=>({
+    name,damage,delta:damage[1]-damage[0],
+    share:damage.map((n,i)=>rounds[i].total?n*100/rounds[i].total:0)
+  })).sort((a,b)=>Math.max(...b.damage)-Math.max(...a.damage));
+}

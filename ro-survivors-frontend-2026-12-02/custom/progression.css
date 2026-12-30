@@ -96,3 +96,33 @@
  .kit-compare section{padding:5px 9px}
  .ted-skill-bar .ted-ng-head .ro-btn{min-height:26px}
 }
+
+.kit-name{box-sizing:border-box;width:100%;border:1px solid #97accc;border-radius:7px;font-family:inherit;line-height:1.5;font-size:16px;padding:7px;color:#243755;background:white}
+.kit-record{display:grid;gap:6px;margin-top:9px;border:1px solid #bccbe3;background:#eef4ff;padding:9px;border-radius:9px;overflow-wrap:anywhere}
+.kit-record small,.kit-damage small{color:#52678a}
+.kit-damage{width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.kit-damage caption{text-align:left;margin:12px 0 4px;font-weight:700}
+.kit-damage th,.kit-damage td{text-align:right;padding:5px 2px;overflow-wrap:anywhere;border-bottom:1px solid #ccd7ea}
+.kit-damage th:first-child{text-align:left}
+.kit-damage thead,.kit-damage tbody tr:nth-child(even){background:#e6eefc}
+.kit-damage small{display:block;font-size:12px}
+.kit-gain{color:#116848}
+.kit-loss{color:#a62f40}
+@media(max-width:480px){
+ .kit-preview[open]{padding:10px}
+ .kit-preview .ted-actions{gap:4px}
+ .kit-preview .ted-actions button{padding:5px 8px}
+ .kit-damage{font-size:12px}
+}
+.kit-report>p{margin:4px 0}
+.kit-score small{grid-column:1/-1;color:#405779}
+@media(min-width:680px) and (max-height:520px){
+ .kit-preview:has(.kit-report){width:min(740px,calc(100vw - 48px));line-height:1.35}
+ .kit-report>p:first-of-type{display:inline;margin-left:14px;font-size:13px}
+ .kit-scores{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+ .kit-score{gap:2px}
+ .kit-score progress{height:10px}
+ .kit-damage caption{margin:6px 0 2px}
+ .kit-damage td,.kit-damage th{padding:4px}
+ .kit-damage small{display:inline-block;min-width:50px}
+}

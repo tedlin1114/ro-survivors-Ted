@@ -20,7 +20,7 @@ import {legends,weaponPower,tickLegend,recordBattle,riftSpec,resolveRift,ticket,
 import {mountActor,updateRider,celebratePet,repackHdMountSheet,prepareHdMountSheet,startPlazaMountRace,playMountEntrance} from "../custom/companions.mjs";
 import {mounts,mountGrowth,mountStyle,selectMount,rarePets,hatchBoss} from "../custom/companions-core.mjs";
 import {mountPlazaHub} from "../custom/experience.mjs";
-import {skillSet,assignSkills,checkSkills,sameSkills,TEST_SECONDS,measurePractice} from "../custom/skill-kit-core.mjs";
+import {skillSet,assignSkills,checkSkills,sameSkills,trialOptions,measurePractice} from "../custom/skill-kit-core.mjs";
 import {saveProfile,deleteProfile} from "../custom/experience-core.mjs";
 import {dress,positionCape,installActivityGuide,mountPlazaShortcuts,makeNpcTouchable} from "../custom/adventure.mjs";
 import {ascended,careers,ownedCards,buildTraits,tickGrowth,endlessSpec,settleSky} from "../custom/ascension-core.mjs";
@@ -7754,13 +7754,13 @@ function configureWinter(game,snapshot){
   game.events.onAnnounce(rare?"雪夜祭 · 卡崙將現身":"雪夜祭 · 留意暴風雪預警");
 }
 // Two independent practice runs, using copies of the same hero and one common RNG seed.
-function startSkillComparison(id,set,count,titles){
+function startSkillComparison(id,set,count,titles,seconds){
   const hero=st(id);
   if(!hero||!ce||pc!==id||W||X0||!isStandaloneGame()||en()||ce.inParty()||pendingSeedChallenge)
     throw Error("請在單人廣場開啟技能試打。");
   const draft=structuredClone(hero);
   checkedSkillChange(draft,set,false);
-  const comparison={id,heroes:[hero,draft],titles,seed:Gk(),count:count===6?6:1,results:[]};
+  const comparison={id,heroes:[hero,draft],titles,seed:Gk(),...trialOptions(count,seconds),results:[]};
   document.getElementById("cp-back").click();
   Ws();
   void launchSkillRound(comparison);
@@ -7813,7 +7813,7 @@ function configurePractice(game){
 function tickPractice(game){
   let total=0;
   for(const log of game.dmgLog.values())for(const n of log.values())total+=n;
-  const comparison=game.practice.comparison,duration=comparison?TEST_SECONDS:300;
+  const comparison=game.practice.comparison,duration=comparison?.seconds??300;
   const label=comparison?(comparison.results.length?"B · 預覽":"A · 目前"):"技能測試";
   document.getElementById("trial-floor-status").textContent=label+" · "+Math.ceil(duration-game.time)+" 秒 · DPS "+Math.round(total/Math.max(.1,game.time));
   if(game.time>=duration)finishPractice(game);
@@ -7824,19 +7824,19 @@ function finishPractice(game){
   const id=Ht.id;
   const comparison=game.practice.comparison;
   if(comparison){
-    const complete=game.time>=TEST_SECONDS;
+    const complete=game.time>=comparison.seconds;
     if(complete)comparison.results.push({...measurePractice(game,we),title:comparison.titles[comparison.results.length]});
     // Defer destroying the world until this simulation step has returned.
     setTimeout(()=>{
       if(W!==game)return;
       if(!complete)return void os(id);
       if(comparison.results.length===1){cl();void launchSkillRound(comparison);return}
-      TedQol.compareReport(comparison.results,comparison.count,()=>os(id),async()=>{
+      TedQol.compareReport(comparison,()=>os(id),async()=>{
         await os(id);
         if(!ce||pc!==id||W)return;
         A3(id);
         document.querySelector('#charpanel [data-tab="talents"]')?.click();
-        TedQol.reviewSkills(skillSet(comparison.heroes[1]));
+        TedQol.reviewSkills(skillSet(comparison.heroes[1]),trialOptions(comparison.count,comparison.seconds));
       });
     },0);
     return;

@@ -86,3 +86,72 @@ test('72 comparison measures real elapsed time and sorts damage sources without 
   assert.equal(game.dmgLog.size,2);
   assert.equal(measurePractice({time:0,dmgLog:new Map()},{}).dps,0);
 });
+
+import {skillBook,saveFavorite,BOOK_LIMIT,trialOptions,damageComparison} from '../ro-survivors-frontend-2026-12-02/custom/skill-kit-core.mjs';
+
+function memoryStorage(){
+  const store=new Map();
+  return {getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
+}
+test('73 favorites are named snapshots isolated by character and job, outside cloud save keys',()=>{
+  const storage=memoryStorage(),h=hero();
+  const book=skillBook(h,'favorites',storage);
+  book.write(saveFavorite([],' 火法 ',h));
+  h.talents['wizard.fire']=2;
+  assert.deepEqual(skillBook(h,'favorites',storage).read(),[{name:'火法',set:fire}]);
+  assert.deepEqual(skillBook({...h,id:'other'},'favorites',storage).read(),[]);
+  assert.deepEqual(skillBook({...h,job:'mage'},'favorites',storage).read(),[]);
+  assert.ok(SAVE_KEYS.every(k=>!storage.getItem(k)));
+  assert.deepEqual(saveFavorite(book.read(),'烈焰',fire,'火法'),[{name:'烈焰',set:fire}]);
+  book.write([]);
+  assert.deepEqual(book.read(),[]);
+});
+test('73 favorites reject duplicate names, invalid sets and overflow without discarding older entries',()=>{
+  const items=Array.from({length:BOOK_LIMIT},(_,i)=>({name:String(i),set:fire}));
+  assert.throws(()=>saveFavorite(items,'  ',fire));
+  assert.throws(()=>saveFavorite(items,' 0 ',frost,'1'),/已使用/);
+  assert.throws(()=>saveFavorite(items,'extra',frost),/已滿/);
+  assert.equal(saveFavorite(items,'new',fire,'0').length,BOOK_LIMIT);
+  const book=skillBook(hero(),'favorites',memoryStorage());
+  book.write(items);
+  assert.throws(()=>book.write([{name:'x',set:{...fire,job:'mage'}}]));
+  assert.deepEqual(book.read(),items);
+});
+test('74 supported trial timings apply to both target modes and invalid options revert to defaults',()=>{
+  for(const count of [1,6])for(const seconds of [15,30,60])assert.deepEqual(trialOptions(count,seconds),{count,seconds});
+  for(const args of [[],[0,-10],[300,Infinity],['6','60']])assert.deepEqual(trialOptions(...args),{count:1,seconds:30});
+});
+test('75 source comparison combines duplicate labels, handles absent skills, zero damage and signed differences',()=>{
+  const a={total:100,rows:[{name:'火',damage:20},{name:'火',damage:60},{name:'杖',damage:20}]};
+  const b={total:200,rows:[{name:'雷',damage:150},{name:'杖',damage:50}]};
+  const empty={total:0,rows:[]};
+  assert.deepEqual(damageComparison([a,b]),[
+    {name:'雷',damage:[0,150],share:[0,75],delta:150},
+    {name:'火',damage:[80,0],share:[80,0],delta:-80},
+    {name:'杖',damage:[20,50],share:[20,25],delta:30}
+  ]);
+  assert.deepEqual(damageComparison([empty,a])[0].share,[0,80]);
+  assert.deepEqual(damageComparison([empty,empty]),[]);
+});
+test('76 only two completed rounds are retained, bounded by recency, with both builds and trial options',()=>{
+  const storage=memoryStorage(),book=skillBook(hero(),'reports',storage);
+  const round={title:'火',total:30,dps:1,seconds:30,rows:[{name:'火箭',damage:30}]};
+  const entry={at:1,count:6,seconds:30,sets:[fire,frost],rounds:[round,round]};
+  for(let at=1;at<=BOOK_LIMIT+1;at++)book.write([{...entry,at},...book.read()]);
+  assert.equal(book.read().length,BOOK_LIMIT);
+  assert.deepEqual(book.read()[0],{...entry,at:BOOK_LIMIT+1});
+  assert.equal(book.read().at(-1).at,2);
+  for(const rounds of [[round],[round,{...round,seconds:29}],[round,{...round,dps:NaN}]]){
+    assert.throws(()=>book.write([{...entry,rounds}]));
+  }
+  assert.equal(book.read().length,BOOK_LIMIT);
+  assert.deepEqual(skillBook(hero(),'favorites',storage).read(),[]);
+  assert.deepEqual(skillBook({...hero(),id:'other'},'reports',storage).read(),[]);
+});
+test('76 malformed browser storage is ignored without reading or writing save data',()=>{
+  for(const raw of ['not json','{}','[{},null,{"at":1}]']){
+    for(const kind of ['favorites','reports']){
+      assert.deepEqual(skillBook(hero(),kind,{getItem:()=>raw}).read(),[]);
+    }
+  }
+});

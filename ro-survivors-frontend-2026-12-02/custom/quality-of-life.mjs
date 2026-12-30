@@ -40,9 +40,10 @@ function message(text, important = false) {
   while (feed.children.length > 6) feed.lastChild.remove();
   setTimeout(() => item.remove(), important ? 10000 : 6000);
 }
+let modalSerial=0;
 function modal(title) {
   const dialog = el('dialog', null, 'ted-dialog');
-  const heading = el('h1', title); heading.id = 'ted-dialog-title'; dialog.setAttribute('aria-labelledby', heading.id);
+  const heading = el('h1', title); heading.id = 'ted-dialog-title-' + (++modalSerial); dialog.setAttribute('aria-labelledby', heading.id);
   const body = el('div'); const actions = el('div', null, 'ted-actions');
   const cancel = button('取消', () => dialog.close()); cancel.autofocus = true; actions.append(cancel);
   dialog.append(heading, body, actions); document.body.append(dialog);
@@ -316,8 +317,8 @@ export const TedQol = {
     mountButton($('shop-sell'),'ted-card-workshop-shop','卡片回收／合成',()=>{ready();openCardWorkshop(api,modal,message,refresh);});
   },
   activities(actions,enabled){showActivities(modal,api,actions,enabled)},
-  compareReport(rounds,count,leave,review){showComparison(modal,rounds,count,leave,review)},
-  reviewSkills(set){handle(()=>previewSkills?.(set,'試打後確認配點'))()},
+  compareReport(comparison,leave,review){showComparison(modal,comparison,leave,review)},
+  reviewSkills(set,options){handle(()=>previewSkills?.(set,'試打後確認配點',null,options))()},
   practiceReport(game,skills,leave){reportPractice(modal,game,skills,leave)},
   smith(id,refresh,smith){
     if(!api?.offline())return;
