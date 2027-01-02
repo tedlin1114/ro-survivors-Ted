@@ -127,6 +127,7 @@ export function skillBook(hero,kind,storage){
   function write(items){
     if(!items.every(valid))throw Error('技能紀錄格式錯誤。');
     (storage??localStorage).setItem(key,JSON.stringify(items.slice(0,BOOK_LIMIT)));
+    try{globalThis.window?.dispatchEvent?.(new Event('ro-save-replaced'));}catch{}
   }
   return {read,write};
 }

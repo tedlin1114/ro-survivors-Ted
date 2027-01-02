@@ -1,4 +1,5 @@
 import { equipmentPlan, QUALITIES } from './quality-of-life-core.mjs';
+import { enrichCardAdvice, socketCardIntoItem, socketRecommendedCards } from './gear-sync-core.mjs';
 import { resolveSet } from './field-tools.mjs';
 import { STAT_KEYS, MIN_STAT, MAX_STAT, presetsForJob } from './stats-balance-core.mjs';
 import { runes, statNames, ascended, careers, choosePath } from './ascension-core.mjs';
@@ -159,7 +160,7 @@ function el(tag, text, cls) {
   return node;
 }
 
-function recommendation(panel, hero, plan, api) {
+function recommendation(panel, hero, plan, api, onSocketOne, onSocketAll) {
   const left = el('section'), right = el('aside');
   const preset = presetsForJob(hero.job, hero.promotion)[0];
   const score = el('div', null, 'bp-score');
@@ -180,20 +181,40 @@ function recommendation(panel, hero, plan, api) {
     left.append(row);
   }
   if (!plan.changes.length) left.append(el('b', '目前沒有可提升戰力的替換裝備。', 'bp-empty'));
-  right.append(el('h2', '卡片建議'));
-  for (const { id, slot, open, count } of plan.cards) {
+
+  const cardHead = el('div', null, 'ted-ng-head');
+  cardHead.append(el('h2', '智慧卡片槽建議'));
+  const enriched = enrichCardAdvice(hero, api.account ? api.account() : { inventory: hero.inventory, cards: hero.cards }, hero.equipped, plan.cards, api);
+  const readyCards = enriched.filter(c => c.canSocket);
+  if (readyCards.length && onSocketAll) {
+    const allBtn = el('button', `一鍵插卡（${readyCards.length} 張）`, 'ro-btn primary small');
+    allBtn.type = 'button';
+    allBtn.id = 'ted-bp-socket-all';
+    allBtn.onclick = () => onSocketAll(readyCards);
+    cardHead.append(allBtn);
+  }
+  right.append(cardHead);
+
+  for (const rec of enriched) {
     const row = el('div', null, 'bp-card');
-    row.append(el('b', api.cardName(id)), el('small', [
-      api.slotName(slot), open ? '有空槽' : '需空槽', count > 0 ? '持有 ' + count : '待收集',
-    ].join(' · ')), el('div', api.cardBonuses(id).join('、')));
+    row.append(el('b', api.cardName(rec.id)), el('small', [
+      api.slotName(rec.slot), rec.emptyIndex >= 0 ? '有空槽' : '無空槽', rec.ownedCount > 0 ? '持有 ' + rec.ownedCount : '缺卡',
+    ].join(' · ')), el('div', api.cardBonuses(rec.id).join('、')), el('small', rec.hint, 'ted-muted'));
+    if (rec.canSocket && onSocketOne) {
+      const oneBtn = el('button', '一鍵插卡', 'ro-btn small');
+      oneBtn.type = 'button';
+      oneBtn.dataset.socketCard = String(rec.id);
+      oneBtn.onclick = () => onSocketOne(rec);
+      row.append(oneBtn);
+    }
     right.append(row);
   }
-  if (!plan.cards.length) right.append(el('p', '目前沒有對應裝備的推薦卡片。'));
+  if (!enriched.length) right.append(el('p', '目前沒有對應裝備的推薦卡片。'));
   const { name, bonus, count, target } = plan.enchant;
   right.append(el('h2', '附魔建議'), el('b', name + '　' + bonus),
     el('p', '預計穿戴 ' + count + ' 件。' + (count >= 3 ? '已達同紋加成 +4%。' : '穿戴 3 件同紋可再加 4%。')),
     el('p', target ? '建議在「角色養成」為「' + api.itemName(target) + '」附魔，需 30 卡塵。' : '沒有可直接附魔的未上鎖空白裝備。'),
-    el('small', '穿裝不會插卡、附魔或消耗卡塵。'));
+    el('small', '穿裝不會自動插卡或附魔；點擊「一鍵插卡」會直接將持有卡片嵌入空槽。'));
   panel.append(left, right);
 }
 
@@ -250,7 +271,27 @@ export function openPlanner(api, id, modal, refresh, ready) {
     panel.className = showBuilds ? 'bp-builds' : 'bp-plan';
     if (!showBuilds) {
       const plan = planBuild(hero, api);
-      recommendation(panel, hero, plan, api);
+      const handleSocketOne = rec => {
+        try {
+          ready();
+          const res = socketCardIntoItem(api.account(), api.character(id), rec.itemUid, rec.id, api);
+          api.saveAccount(res.account);
+          refresh();
+          draw(false);
+          status.textContent = `已將「${res.cardName}」插入「${res.itemName}」`;
+        } catch (error) { status.textContent = error.message; }
+      };
+      const handleSocketAll = list => {
+        try {
+          ready();
+          const res = socketRecommendedCards(api.account(), api.character(id), list, api);
+          api.saveAccount(res.account);
+          refresh();
+          draw(false);
+          status.textContent = `已一鍵插入 ${res.applied.length} 張推薦卡片`;
+        } catch (error) { status.textContent = error.message; }
+      };
+      recommendation(panel, hero, plan, api, handleSocketOne, handleSocketAll);
       if (plan.changes.length) {
         confirmButton = button('確認穿裝（' + plan.changes.length + ' 件）', () => {
           confirmPlan(api, id, plan, ready);

@@ -20,6 +20,8 @@ for name in [
     'custom/adventure-core.mjs', 'custom/adventure.mjs', 'custom/adventure.css',
     'custom/ascension-core.mjs', 'custom/ascension.mjs',
     'custom/field-tools.mjs',
+    'custom/farm-qol-core.mjs',
+    'custom/gear-sync-core.mjs',
     'custom/terrain-cache.mjs', 'custom/touch-layout.mjs', 'custom/touch-layout.css',
     'custom/build-planner.mjs', 'custom/build-planner.css',
     'custom/journal.mjs', 'custom/journal.css',

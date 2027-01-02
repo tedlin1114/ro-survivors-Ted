@@ -22,6 +22,11 @@ import {
   rollCandidateAffixes,
   payRerollCost,
 } from './progression-core.mjs';
+import {
+  AFFIX_TARGETS,
+  AUTO_REROLL_LIMITS,
+  runTargetedAutoReroll,
+} from './gear-sync-core.mjs';
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -609,7 +614,9 @@ export function openAffixReroll(api, charId, modal, notify, refresh) {
   let selectedUid = null;
   let lockIndex = -1;
   let payMode = 'ore'; // 'ore' | 'kafra'
-  let pending = null; // { uid, oldAffixes, newAffixes }
+  let pending = null; // { uid, oldAffixes, newAffixes, autoNote? }
+  const autoTargets = new Set(['score_up']);
+  let autoLimit = 5;
 
   function setMsg(text, isError = false) {
     feedback.textContent = text;
@@ -707,6 +714,9 @@ export function openAffixReroll(api, charId, modal, notify, refresh) {
       newCol.append(newUl);
 
       compare.append(oldCol, newCol);
+      if (pending.autoNote) {
+        rightDetail.append(el('p', pending.autoNote, 'ted-row-meta'));
+      }
       const choiceRow = el('div', null, 'ted-actions');
       const keepBtn = btn('保留原詞條', () => {
         pending = null;
@@ -814,6 +824,77 @@ export function openAffixReroll(api, charId, modal, notify, refresh) {
     );
     rollBtn.disabled = !canPay;
     rightDetail.append(rollBtn);
+
+    // Batch 85: Targeted Auto-Reroll panel
+    const autoBox = el('div', null, 'ted-card-box ted-auto-reroll');
+    autoBox.append(el('div', '目標自動洗鍊（命中任一勾選目標立即停手，不覆蓋原詞條）：', 'ted-box-title'));
+    const targetWrap = el('div', null, 'ted-target-grid');
+    for (const t of AFFIX_TARGETS) {
+      const lbl = el('label', null, 'ted-affix-line');
+      const chk = el('input');
+      chk.type = 'checkbox';
+      chk.dataset.autoTarget = t.id;
+      chk.checked = autoTargets.has(t.id);
+      chk.onchange = () => {
+        if (chk.checked) autoTargets.add(t.id);
+        else autoTargets.delete(t.id);
+        autoRunBtn.disabled = !canPay || autoTargets.size === 0;
+      };
+      lbl.append(chk, document.createTextNode(t.label));
+      targetWrap.append(lbl);
+    }
+    const autoRow = el('div', null, 'ted-skill-controls');
+    const limitLbl = el('label', null, 'ted-skill-opt');
+    limitLbl.append(document.createTextNode('上限次數：'));
+    const limitSel = el('select', null, 'ted-select');
+    limitSel.id = 'ted-auto-reroll-limit';
+    for (const n of AUTO_REROLL_LIMITS) {
+      const opt = el('option', `最多 ${n} 次`);
+      opt.value = String(n);
+      if (n === autoLimit) opt.selected = true;
+      limitSel.append(opt);
+    }
+    limitSel.onchange = () => { autoLimit = Number(limitSel.value) || 5; };
+    limitLbl.append(limitSel);
+
+    const autoRunBtn = btn('目標自動洗鍊', () => {
+      try {
+        if (!autoTargets.size) throw new Error('請至少勾選 1 個目標條件。');
+        const latest = api.account();
+        const target = latest.inventory.find(i => i.uid === item.uid);
+        if (!target) throw new Error('找不到目標裝備。');
+        const res = runTargetedAutoReroll({
+          account: latest,
+          target,
+          cost,
+          useOre,
+          maxAttempts: autoLimit,
+          selectedTargets: [...autoTargets],
+          lockIndex,
+          job,
+          rollCandidate: rollCandidateAffixes,
+          rollAffixes: (it, j) => api.rollAffixes(it, j),
+          payCost: payRerollCost,
+          formatAffixes: (aff, it) => api.formatAffixes(aff, it),
+          scoreItem: (it, j) => api.scoreItem(it, j),
+        });
+        api.saveAccount(latest);
+        const note = res.matched
+          ? `自動洗鍊第 ${res.attempts} 次命中目標【${res.matchedLabels.join('、')}】，已自動停手！請確認是否套用。`
+          : `自動洗鍊 ${res.attempts} 次${res.stoppedReason === 'funds' ? '（資源用盡）' : ''}未命中指定目標，已保留其中最高戰力結果供比較。`;
+        pending = { uid: item.uid, oldAffixes: res.oldAffixes, newAffixes: res.newAffixes, autoNote: note };
+        setMsg(note);
+        refresh();
+        render();
+      } catch (err) {
+        setMsg(err.message, true);
+      }
+    }, 'ro-btn primary small');
+    autoRunBtn.id = 'ted-auto-reroll-go';
+    autoRunBtn.disabled = !canPay || autoTargets.size === 0;
+    autoRow.append(limitLbl, autoRunBtn);
+    autoBox.append(targetWrap, autoRow);
+    rightDetail.append(autoBox);
   }
 
   render();

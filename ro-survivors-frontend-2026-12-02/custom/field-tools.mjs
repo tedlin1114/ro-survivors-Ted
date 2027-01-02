@@ -1,4 +1,5 @@
 import {drawDamage} from './journal.mjs';
+import {normalizeRecycleLevel, recycleOreYield, shouldRecycleLootItem} from './farm-qol-core.mjs';
 // Loadouts are validated on a draft before a single equipment write.
 export function resolveSet(hero, set, api) {
   const draft = {...hero, equipped:{}};
@@ -12,11 +13,22 @@ export function resolveSet(hero, set, api) {
   return draft.equipped;
 }
 
-export function splitLoot(game, enabled, eligible) {
-  if (!enabled || game.coop || game.serverLoot || game.serverDrops || game.isStory || game.seedChallenge) return game.runLoot;
-  const kept = game.runLoot.filter(i => i.quality !== 0 || !i.src || i.unid || i.owner || i.safe ||
-    i.refine || i.stars || i.cards?.some(Boolean) || i.jewels?.some(Boolean) || i.affixes?.length || !eligible(i));
-  game.recycled = game.runLoot.length - kept.length;
+export function splitLoot(game, levelOrEnabled, eligible, isWished) {
+  const maxLevel = normalizeRecycleLevel(levelOrEnabled);
+  if (maxLevel < 0 || game.coop || game.serverLoot || game.serverDrops || game.isStory || game.seedChallenge) return game.runLoot;
+  const kept = [];
+  let recycledCount = 0;
+  let recycledOres = 0;
+  for (const item of game.runLoot) {
+    if (shouldRecycleLootItem(item, maxLevel, eligible, isWished)) {
+      recycledCount += 1;
+      recycledOres += recycleOreYield(Number(item.quality ?? 0));
+    } else {
+      kept.push(item);
+    }
+  }
+  game.recycledCount = recycledCount;
+  game.recycled = recycledOres;
   return kept;
 }
 
@@ -93,7 +105,10 @@ export function battleReport(game, win, parent, openHistory) {
   const line = text => {const row=document.createElement('div');row.textContent=text;box.append(row)};
   line('總輸出 '+fmt(total)+' · 每秒 '+fmt(total/Math.max(1,game.time)));
   for (const hit of (game.recentHits ?? []).slice().reverse()) line(hit.at.toFixed(1)+' 秒 · '+hit.name+' −'+fmt(hit.amount));
-  if (game.recycled) title.textContent += ' · 分解 '+game.recycled+' 件，取得初階精煉礦 ×'+game.recycled;
+  if (game.recycled) {
+    const cnt = game.recycledCount ?? game.recycled;
+    title.textContent += ` · 分解 ${cnt} 件，取得初階精煉礦 ×${game.recycled}`;
+  }
   box.className = 'ted-battle-report';
   if(game.reportRow){
     drawDamage(box,game.reportRow);
